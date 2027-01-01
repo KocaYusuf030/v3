@@ -1,0 +1,3903 @@
+name: Build SAHIN IZLE APK
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Depoyu al
+        uses: actions/checkout@v4
+
+      - name: Java 17 kur
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Android SDK 34 hazirla
+        shell: bash
+        run: |
+          SDK_PATH="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          if [ ! -d "$SDK_PATH" ]; then
+            SDK_PATH="/usr/local/lib/android/sdk"
+          fi
+          SDKMANAGER="$SDK_PATH/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then
+            SDKMANAGER="$(find "$SDK_PATH/cmdline-tools" -name sdkmanager -type f 2>/dev/null | sort -V | tail -n 1)"
+          fi
+          if [ -z "$SDKMANAGER" ] || [ ! -x "$SDKMANAGER" ]; then
+            echo "Hata: sdkmanager bulunamadi ($SDK_PATH)"
+            exit 1
+          fi
+          echo "Kullanilan SDK: $SDK_PATH"
+          echo "Kullanilan sdkmanager: $SDKMANAGER"
+          echo "ANDROID_HOME=$SDK_PATH" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_PATH" >> "$GITHUB_ENV"
+          echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
+          echo "$SDK_PATH/platform-tools" >> "$GITHUB_PATH"
+          set +o pipefail
+          yes | "$SDKMANAGER" --sdk_root="$SDK_PATH" --licenses > /dev/null 2>&1 || true
+          set -o pipefail
+          "$SDKMANAGER" --sdk_root="$SDK_PATH" "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+
+      - name: Gradle kur
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Proje dosyalarini olustur
+        shell: bash
+        run: |
+          rm -rf tvapp
+          mkdir -p tvapp/app/src/main/java/com/yusuf/tvfilm
+          mkdir -p tvapp/app/src/main/res/values
+          mkdir -p tvapp/app/src/main/res/drawable
+
+          echo "sdk.dir=${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}" > tvapp/local.properties
+
+          cat << 'EOF' > tvapp/settings.gradle
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          rootProject.name = "SahinIzle"
+          include(":app")
+          EOF
+
+          cat << 'EOF' > tvapp/build.gradle
+          plugins {
+              id 'com.android.application' version '8.5.2' apply false
+              id 'org.jetbrains.kotlin.android' version '1.9.24' apply false
+          }
+          EOF
+
+          cat << 'EOF' > tvapp/gradle.properties
+          org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
+          android.useAndroidX=true
+          android.nonTransitiveRClass=true
+          kotlin.code.style=official
+          EOF
+
+          cat << 'EOF' > tvapp/app/build.gradle
+          plugins {
+              id 'com.android.application'
+              id 'org.jetbrains.kotlin.android'
+          }
+
+          android {
+              namespace 'com.yusuf.tvfilm'
+              compileSdk 34
+
+              defaultConfig {
+                  applicationId 'com.yusuf.tvfilm'
+                  minSdk 21
+                  targetSdk 34
+                  versionCode 3
+                  versionName '2.1'
+              }
+
+              buildTypes {
+                  release {
+                      minifyEnabled false
+                  }
+              }
+
+              compileOptions {
+                  sourceCompatibility JavaVersion.VERSION_17
+                  targetCompatibility JavaVersion.VERSION_17
+              }
+
+              kotlinOptions {
+                  jvmTarget = '17'
+              }
+          }
+
+          dependencies {
+              implementation 'androidx.appcompat:appcompat:1.7.0'
+              implementation 'androidx.recyclerview:recyclerview:1.3.2'
+              implementation 'androidx.activity:activity:1.9.0'
+          }
+          EOF
+
+          cat << 'EOF' > tvapp/app/src/main/res/values/styles.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <style name="Theme.SahinIzle" parent="Theme.AppCompat.NoActionBar">
+                  <item name="android:windowBackground">#101216</item>
+                  <item name="android:colorBackground">#101216</item>
+              </style>
+          </resources>
+          EOF
+
+          cat << 'EOF' > tvapp/app/src/main/res/drawable/tv_banner.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="320dp"
+              android:height="180dp"
+              android:viewportWidth="320"
+              android:viewportHeight="180">
+              <path
+                  android:fillColor="#0F172A"
+                  android:pathData="M0,0h320v180h-320z" />
+              <path
+                  android:fillColor="#1E293B"
+                  android:pathData="M18,18h284a14,14 0 0,1 14,14v116a14,14 0 0,1 -14,14h-284a14,14 0 0,1 -14,-14v-116a14,14 0 0,1 14,-14z" />
+              <path
+                  android:fillColor="#1E88E5"
+                  android:pathData="M116,46h88a16,16 0 0,1 16,16v56a16,16 0 0,1 -16,16h-88a16,16 0 0,1 -16,-16v-56a16,16 0 0,1 16,-16z" />
+              <path
+                  android:fillColor="#FFFFFF"
+                  android:pathData="M148,68l36,22l-36,22z" />
+              <path
+                  android:fillColor="#38BDF8"
+                  android:pathData="M116,148h88v4h-88z" />
+          </vector>
+          EOF
+
+          cat << 'EOF' > tvapp/app/src/main/res/drawable/app_icon.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="108dp"
+              android:height="108dp"
+              android:viewportWidth="108"
+              android:viewportHeight="108">
+              <path
+                  android:fillColor="#101216"
+                  android:pathData="M0,0h108v108h-108z" />
+              <path
+                  android:fillColor="#1E88E5"
+                  android:pathData="M24,22h60a8,8 0 0,1 8,8v48a8,8 0 0,1 -8,8h-60a8,8 0 0,1 -8,-8v-48a8,8 0 0,1 8,-8z" />
+              <path
+                  android:fillColor="#FFFFFF"
+                  android:pathData="M45,38l28,16l-28,16z" />
+          </vector>
+          EOF
+
+          cat << 'EOF' > tvapp/app/src/main/AndroidManifest.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+              <uses-permission android:name="android.permission.INTERNET" />
+
+              <uses-feature
+                  android:name="android.software.leanback"
+                  android:required="false" />
+              <uses-feature
+                  android:name="android.hardware.touchscreen"
+                  android:required="false" />
+
+              <application
+                  android:allowBackup="true"
+                  android:banner="@drawable/tv_banner"
+                  android:hardwareAccelerated="true"
+                  android:icon="@drawable/app_icon"
+                  android:label="SAHİN İZLE"
+                  android:theme="@style/Theme.SahinIzle"
+                  android:usesCleartextTraffic="true">
+
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true"
+                      android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                          <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+
+                  <activity
+                      android:name=".PlatformKatalogActivity"
+                      android:exported="false"
+                      android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize" />
+
+                  <activity
+                      android:name=".IcerikDetayActivity"
+                      android:exported="false"
+                      android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize" />
+
+                  <activity
+                      android:name=".OynaticiWebActivity"
+                      android:exported="false"
+                      android:hardwareAccelerated="true"
+                      android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize" />
+
+                  <activity
+                      android:name=".AyarlarActivity"
+                      android:exported="false"
+                      android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize" />
+
+                  <activity
+                      android:name=".SiteAyarlariActivity"
+                      android:exported="false"
+                      android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize" />
+
+              </application>
+          </manifest>
+          EOF
+
+          cat << 'EOF' > tvapp/app/src/main/java/com/yusuf/tvfilm/Modeller.kt
+          package com.yusuf.tvfilm
+
+          import org.json.JSONObject
+
+          sealed class Sonuc<out T> {
+              data class Basarili<T>(val veri: T) : Sonuc<T>()
+              data class Hata(val mesaj: String) : Sonuc<Nothing>()
+          }
+
+          data class SayfaSonucu(
+              val ogeler: List<MedyaOgesi>,
+              val sayfa: Int,
+              val toplamSayfa: Int
+          )
+
+          data class PlatformKaydi(
+              val id: Int,
+              val ad: String,
+              val logoPath: String,
+              val renkHex: String
+          ) {
+              fun logoUrl(): String = if (logoPath.isNotEmpty()) {
+                  "https://image.tmdb.org/t/p/w154$logoPath"
+              } else ""
+
+              fun toJson(): JSONObject = JSONObject().apply {
+                  put("id", id)
+                  put("ad", ad)
+                  put("logoPath", logoPath)
+                  put("renkHex", renkHex)
+              }
+
+              companion object {
+                  fun fromJson(o: JSONObject): PlatformKaydi = PlatformKaydi(
+                      id = o.optInt("id", 0),
+                      ad = o.optString("ad"),
+                      logoPath = o.optString("logoPath"),
+                      renkHex = o.optString("renkHex", "#1E293B")
+                  )
+              }
+          }
+
+          data class SiteKaydi(
+              val id: String,
+              val ad: String,
+              val url: String,
+              val aramaSablonu: String = ""
+          ) {
+              fun toJson(): JSONObject = JSONObject().apply {
+                  put("id", id)
+                  put("ad", ad)
+                  put("url", url)
+                  put("aramaSablonu", aramaSablonu)
+              }
+
+              companion object {
+                  fun fromJson(o: JSONObject): SiteKaydi = SiteKaydi(
+                      id = o.optString("id"),
+                      ad = o.optString("ad"),
+                      url = o.optString("url"),
+                      aramaSablonu = o.optString("aramaSablonu")
+                  )
+              }
+          }
+
+          data class MedyaOgesi(
+              val id: Int,
+              val baslik: String,
+              val orijinalBaslik: String,
+              val tur: String,
+              val yil: String,
+              val ozet: String,
+              val puan: Double,
+              val posterPath: String,
+              val backdropPath: String,
+              val platformAdi: String,
+              val populerlik: Double
+          ) {
+              fun benzersizAnahtar(): String = "${tur}_$id"
+
+              fun turEtiketi(): String = if (tur == "tv") "Dizi" else "Film"
+
+              fun posterUrl(): String = if (posterPath.isNotEmpty()) {
+                  "https://image.tmdb.org/t/p/w342$posterPath"
+              } else ""
+
+              fun toJson(): JSONObject = JSONObject().apply {
+                  put("id", id)
+                  put("baslik", baslik)
+                  put("orijinalBaslik", orijinalBaslik)
+                  put("tur", tur)
+                  put("yil", yil)
+                  put("ozet", ozet)
+                  put("puan", puan)
+                  put("posterPath", posterPath)
+                  put("backdropPath", backdropPath)
+                  put("platformAdi", platformAdi)
+                  put("populerlik", populerlik)
+              }
+
+              companion object {
+                  fun fromJson(o: JSONObject): MedyaOgesi = MedyaOgesi(
+                      id = o.optInt("id", 0),
+                      baslik = o.optString("baslik"),
+                      orijinalBaslik = o.optString("orijinalBaslik"),
+                      tur = o.optString("tur", "movie"),
+                      yil = o.optString("yil"),
+                      ozet = o.optString("ozet"),
+                      puan = o.optDouble("puan", 0.0).takeIf { !it.isNaN() } ?: 0.0,
+                      posterPath = o.optString("posterPath"),
+                      backdropPath = o.optString("backdropPath"),
+                      platformAdi = o.optString("platformAdi"),
+                      populerlik = o.optDouble("populerlik", 0.0).takeIf { !it.isNaN() } ?: 0.0
+                  )
+              }
+          }
+          EOF
+
+          cat << 'EOF' > tvapp/app/src/main/java/com/yusuf/tvfilm/TvUi.kt
+          package com.yusuf.tvfilm
+
+          import android.content.Context
+          import android.graphics.Color
+          import android.graphics.drawable.Drawable
+          import android.graphics.drawable.GradientDrawable
+          import android.graphics.drawable.StateListDrawable
+
+          object TvUi {
+              fun dp(context: Context, deger: Int): Int {
+                  return (deger * context.resources.displayMetrics.density).toInt()
+              }
+
+              private fun guvenliRenk(hex: String, yedek: String): Int {
+                  return try {
+                      Color.parseColor(hex)
+                  } catch (_: Exception) {
+                      Color.parseColor(yedek)
+                  }
+              }
+
+              fun kartArkaPlan(
+                  context: Context,
+                  dolguHex: String,
+                  cerceveHex: String,
+                  radiusDp: Int = 8
+              ): Drawable {
+                  return GradientDrawable().apply {
+                      setColor(guvenliRenk(dolguHex, "#1A1E26"))
+                      cornerRadius = dp(context, radiusDp).toFloat()
+                      setStroke(dp(context, 1), guvenliRenk(cerceveHex, "#334155"))
+                  }
+              }
+
+              fun butonArkaPlan(
+                  context: Context,
+                  normalHex: String,
+                  odakHex: String,
+                  cerceveHex: String,
+                  radiusDp: Int = 8
+              ): Drawable {
+                  val r = dp(context, radiusDp).toFloat()
+                  val normal = GradientDrawable().apply {
+                      setColor(guvenliRenk(normalHex, "#1E293B"))
+                      cornerRadius = r
+                      setStroke(dp(context, 1), Color.parseColor("#33FFFFFF"))
+                  }
+                  val odak = GradientDrawable().apply {
+                      setColor(guvenliRenk(odakHex, "#1E88E5"))
+                      cornerRadius = r
+                      setStroke(dp(context, 3), guvenliRenk(cerceveHex, "#FFFFFF"))
+                  }
+                  return StateListDrawable().apply {
+                      addState(intArrayOf(android.R.attr.state_focused), odak)
+                      addState(intArrayOf(android.R.attr.state_pressed), odak)
+                      addState(intArrayOf(android.R.attr.state_hovered), odak)
+                      addState(intArrayOf(), normal)
+                  }
+              }
+
+              fun sutunSayisi(context: Context, kartDp: Int, minSutun: Int, maxSutun: Int): Int {
+                  val dm = context.resources.displayMetrics
+                  val ekranDp = dm.widthPixels / dm.density
+                  return (ekranDp / kartDp).toInt().coerceIn(minSutun, maxSutun)
+              }
+          }
+          EOF
+
+          cat << 'EOF' > tvapp/app/src/main/java/com/yusuf/tvfilm/Depolar.kt
+          package com.yusuf.tvfilm
+
+          import android.content.Context
+          import org.json.JSONArray
+          import java.net.URI
+          import java.net.URLEncoder
+
+          object AyarDeposu {
+              private const val DOSYA = "sahin_izle_ayarlar"
+
+              private fun prefs(ctx: Context) = ctx.getSharedPreferences(DOSYA, Context.MODE_PRIVATE)
+
+              fun tmdbAnahtariGetir(ctx: Context): String = prefs(ctx).getString("tmdb_key", "").orEmpty().trim()
+              fun tmdbAnahtariKaydet(ctx: Context, anahtar: String) {
+                  prefs(ctx).edit().putString("tmdb_key", anahtar.trim()).apply()
+              }
+
+              fun ceviriModuGetir(ctx: Context): String = prefs(ctx).getString("ceviri_mod", "hafif").orEmpty()
+              fun ceviriModuKaydet(ctx: Context, mod: String) {
+                  prefs(ctx).edit().putString("ceviri_mod", mod).apply()
+              }
+
+              fun geminiAnahtariGetir(ctx: Context): String = prefs(ctx).getString("gemini_key", "").orEmpty().trim()
+              fun geminiAnahtariKaydet(ctx: Context, anahtar: String) {
+                  prefs(ctx).edit().putString("gemini_key", anahtar.trim()).apply()
+              }
+
+              fun geminiModelGetir(ctx: Context): String = prefs(ctx).getString("gemini_model", "").orEmpty().trim()
+              fun geminiModelKaydet(ctx: Context, model: String) {
+                  prefs(ctx).edit().putString("gemini_model", model.trim().removePrefix("models/")).apply()
+              }
+
+              fun otoDoldurGetir(ctx: Context): Boolean = prefs(ctx).getBoolean("oto_doldur", true)
+              fun otoDoldurKaydet(ctx: Context, acik: Boolean) {
+                  prefs(ctx).edit().putBoolean("oto_doldur", acik).apply()
+              }
+
+              fun altyaziBoyutGetir(ctx: Context): Float = prefs(ctx).getFloat("altyazi_boyut", 19f)
+              fun altyaziBoyutKaydet(ctx: Context, boyut: Float) {
+                  prefs(ctx).edit().putFloat("altyazi_boyut", boyut).apply()
+              }
+
+              fun platformCacheKaydet(ctx: Context, liste: List<PlatformKaydi>) {
+                  val arr = JSONArray()
+                  for (p in liste) arr.put(p.toJson())
+                  prefs(ctx).edit()
+                      .putString("platform_cache", arr.toString())
+                      .putLong("platform_cache_zaman", System.currentTimeMillis())
+                      .apply()
+              }
+
+              fun platformCacheTemizle(ctx: Context) {
+                  prefs(ctx).edit()
+                      .remove("platform_cache")
+                      .remove("platform_cache_zaman")
+                      .apply()
+              }
+
+              fun platformCacheGetir(ctx: Context): Pair<List<PlatformKaydi>, Long> {
+                  val ham = prefs(ctx).getString("platform_cache", "").orEmpty()
+                  val zaman = prefs(ctx).getLong("platform_cache_zaman", 0L)
+                  if (ham.isBlank()) return Pair(emptyList(), zaman)
+                  return try {
+                      val arr = JSONArray(ham)
+                      val liste = mutableListOf<PlatformKaydi>()
+                      for (i in 0 until arr.length()) {
+                          liste.add(PlatformKaydi.fromJson(arr.getJSONObject(i)))
+                      }
+                      Pair(liste, zaman)
+                  } catch (_: Exception) {
+                      Pair(emptyList(), 0L)
+                  }
+              }
+          }
+
+          object SiteDeposu {
+              private const val DOSYA = "sahin_izle_siteler"
+              private const val ANAHTAR = "liste"
+
+              fun listeyiGetir(ctx: Context): MutableList<SiteKaydi> {
+                  val ham = ctx.getSharedPreferences(DOSYA, Context.MODE_PRIVATE).getString(ANAHTAR, "").orEmpty()
+                  if (ham.isBlank()) return mutableListOf()
+                  return try {
+                      val arr = JSONArray(ham)
+                      val sonuc = mutableListOf<SiteKaydi>()
+                      for (i in 0 until arr.length()) {
+                          sonuc.add(SiteKaydi.fromJson(arr.getJSONObject(i)))
+                      }
+                      sonuc
+                  } catch (_: Exception) {
+                      mutableListOf()
+                  }
+              }
+
+              fun listeyiKaydet(ctx: Context, liste: List<SiteKaydi>) {
+                  val arr = JSONArray()
+                  for (s in liste) arr.put(s.toJson())
+                  ctx.getSharedPreferences(DOSYA, Context.MODE_PRIVATE)
+                      .edit()
+                      .putString(ANAHTAR, arr.toString())
+                      .apply()
+              }
+
+              fun enUygunSiteSec(siteler: List<SiteKaydi>): SiteKaydi? {
+                  return siteler.firstOrNull { it.aramaSablonu.contains("{query}") } ?: siteler.firstOrNull()
+              }
+
+              fun aramaUrlOlustur(site: SiteKaydi, sorgu: String): String? {
+                  if (!site.aramaSablonu.contains("{query}")) return null
+                  val kodlu = URLEncoder.encode(sorgu.trim(), "UTF-8")
+                  return site.aramaSablonu.replace("{query}", kodlu)
+              }
+
+              fun urlDuzelt(ham: String): String? {
+                  val temiz = ham.trim()
+                  if (temiz.isEmpty() || temiz.contains(" ")) return null
+                  val aday = if (temiz.startsWith("http://", true) || temiz.startsWith("https://", true)) {
+                      temiz
+                  } else {
+                      "https://$temiz"
+                  }
+                  return try {
+                      val uri = URI(aday)
+                      val sema = uri.scheme?.lowercase().orEmpty()
+                      val host = uri.host.orEmpty()
+                      if ((sema == "http" || sema == "https") && host.contains(".")) aday else null
+                  } catch (_: Exception) {
+                      null
+                  }
+              }
+
+              fun aramaSablonuDuzelt(ham: String): String? {
+                  val temiz = ham.trim()
+                  if (temiz.isEmpty()) return ""
+                  if (!temiz.contains("{query}") || temiz.contains(" ")) return null
+                  val aday = if (temiz.startsWith("http://", true) || temiz.startsWith("https://", true)) {
+                      temiz
+                  } else {
+                      "https://$temiz"
+                  }
+                  return try {
+                      val testUri = URI(aday.replace("{query}", "test"))
+                      val sema = testUri.scheme?.lowercase().orEmpty()
+                      val host = testUri.host.orEmpty()
+                      if ((sema == "http" || sema == "https") && host.contains(".")) aday else null
+                  } catch (_: Exception) {
+                      null
+                  }
+              }
+          }
+
+          object GecmisDeposu {
+              private const val DOSYA = "sahin_izle_gecmis"
+              private const val SON_IZLENEN = "son_izlenen"
+              private const val FAVORILER = "favoriler"
+
+              private fun listeOku(ctx: Context, anahtar: String): MutableList<MedyaOgesi> {
+                  val ham = ctx.getSharedPreferences(DOSYA, Context.MODE_PRIVATE).getString(anahtar, "").orEmpty()
+                  if (ham.isBlank()) return mutableListOf()
+                  return try {
+                      val arr = JSONArray(ham)
+                      val liste = mutableListOf<MedyaOgesi>()
+                      for (i in 0 until arr.length()) {
+                          liste.add(MedyaOgesi.fromJson(arr.getJSONObject(i)))
+                      }
+                      liste
+                  } catch (_: Exception) {
+                      mutableListOf()
+                  }
+              }
+
+              private fun listeYaz(ctx: Context, anahtar: String, liste: List<MedyaOgesi>) {
+                  val arr = JSONArray()
+                  for (o in liste) arr.put(o.toJson())
+                  ctx.getSharedPreferences(DOSYA, Context.MODE_PRIVATE)
+                      .edit()
+                      .putString(anahtar, arr.toString())
+                      .apply()
+              }
+
+              fun sonIzlenenleriGetir(ctx: Context): List<MedyaOgesi> = listeOku(ctx, SON_IZLENEN)
+
+              fun sonIzlenenEkle(ctx: Context, oge: MedyaOgesi) {
+                  val liste = listeOku(ctx, SON_IZLENEN)
+                  val k = oge.benzersizAnahtar()
+                  liste.removeAll { it.benzersizAnahtar() == k }
+                  liste.add(0, oge)
+                  listeYaz(ctx, SON_IZLENEN, liste.take(24))
+              }
+
+              fun sonIzlenenleriTemizle(ctx: Context) {
+                  ctx.getSharedPreferences(DOSYA, Context.MODE_PRIVATE)
+                      .edit()
+                      .remove(SON_IZLENEN)
+                      .apply()
+              }
+
+              fun favorileriGetir(ctx: Context): List<MedyaOgesi> = listeOku(ctx, FAVORILER)
+
+              fun favoriMi(ctx: Context, oge: MedyaOgesi): Boolean {
+                  val k = oge.benzersizAnahtar()
+                  return listeOku(ctx, FAVORILER).any { it.benzersizAnahtar() == k }
+              }
+
+              fun favoriDegistir(ctx: Context, oge: MedyaOgesi): Boolean {
+                  val liste = listeOku(ctx, FAVORILER)
+                  val k = oge.benzersizAnahtar()
+                  val silindi = liste.removeAll { it.benzersizAnahtar() == k }
+                  if (!silindi) {
+                      liste.add(0, oge)
+                  }
+                  listeYaz(ctx, FAVORILER, liste)
+                  return !silindi
+              }
+          }
+          EOF
+
+          cat << 'EOF' > tvapp/app/src/main/java/com/yusuf/tvfilm/ResimYukleyici.kt
+          package com.yusuf.tvfilm
+
+          import android.graphics.Bitmap
+          import android.graphics.BitmapFactory
+          import android.os.Handler
+          import android.os.Looper
+          import android.util.LruCache
+          import android.widget.ImageView
+          import java.net.HttpURLConnection
+          import java.net.URL
+          import java.util.concurrent.Executors
+
+          object ResimYukleyici {
+              private val maxKb = ((Runtime.getRuntime().maxMemory() / 1024L) / 8L).toInt().coerceAtLeast(4096)
+              private val bellek = object : LruCache<String, Bitmap>(maxKb) {
+                  override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount / 1024
+              }
+              private val havuz = Executors.newFixedThreadPool(4)
+              private val anaThread = Handler(Looper.getMainLooper())
+
+              fun temizle() {
+                  bellek.evictAll()
+              }
+
+              fun yukle(hedef: ImageView, url: String) {
+                  hedef.tag = url
+                  if (url.isBlank()) {
+                      hedef.setImageDrawable(null)
+                      return
+                  }
+                  bellek.get(url)?.let {
+                      hedef.setImageBitmap(it)
+                      return
+                  }
+                  hedef.setImageDrawable(null)
+                  havuz.execute {
+                      var conn: HttpURLConnection? = null
+                      val bmp = try {
+                          conn = (URL(url).openConnection() as HttpURLConnection).apply {
+                              connectTimeout = 7000
+                              readTimeout = 8000
+                              instanceFollowRedirects = true
+                              doInput = true
+                              setRequestProperty("User-Agent", "SahinIzle/2.1 AndroidTV")
+                          }
+                          if (conn.responseCode in 200..299) {
+                              conn.inputStream.use { BitmapFactory.decodeStream(it) }
+                          } else null
+                      } catch (_: OutOfMemoryError) {
+                          bellek.evictAll()
+                          null
+                      } catch (_: Exception) {
+                          null
+                      } finally {
+                          conn?.disconnect()
+                      }
+                      if (bmp != null) {
+                          bellek.put(url, bmp)
+                          anaThread.post {
+                              if (hedef.tag == url) {
+                                  hedef.setImageBitmap(bmp)
+                              }
+                          }
+                      }
+                  }
+              }
+          }
+          EOF
+
+          cat << 'EOF' > tvapp/app/src/main/java/com/yusuf/tvfilm/TmdbClient.kt
+          package com.yusuf.tvfilm
+
+          import android.content.Context
+          import org.json.JSONObject
+          import java.io.BufferedReader
+          import java.io.InputStreamReader
+          import java.net.HttpURLConnection
+          import java.net.URL
+          import java.net.URLEncoder
+
+          object TmdbClient {
+              private const val TABAN_URL = "https://api.themoviedb.org/3"
+
+              private fun JSONObject.guvenliString(key: String): String {
+                  return if (isNull(key)) "" else optString(key, "").trim()
+              }
+
+              private fun httpGet(uc: String, anahtar: String): Pair<Int, String> {
+                  var conn: HttpURLConnection? = null
+                  return try {
+                      val temizKey = anahtar.trim()
+                      val tokenModu = temizKey.startsWith("eyJ") || temizKey.length > 45
+                      val tamUrl = if (tokenModu) {
+                          "$TABAN_URL$uc"
+                      } else {
+                          val ayrac = if (uc.contains("?")) "&" else "?"
+                          "$TABAN_URL$uc${ayrac}api_key=${URLEncoder.encode(temizKey, "UTF-8")}"
+                      }
+                      conn = (URL(tamUrl).openConnection() as HttpURLConnection).apply {
+                          requestMethod = "GET"
+                          connectTimeout = 8000
+                          readTimeout = 10000
+                          instanceFollowRedirects = true
+                          setRequestProperty("Accept", "application/json")
+                          if (tokenModu) {
+                              setRequestProperty("Authorization", "Bearer $temizKey")
+                          }
+                      }
+                      val kod = conn.responseCode
+                      val stream = if (kod in 200..299) conn.inputStream else conn.errorStream
+                      val govde = if (stream != null) {
+                          BufferedReader(InputStreamReader(stream, Charsets.UTF_8)).use { it.readText() }
+                      } else ""
+                      Pair(kod, govde)
+                  } catch (e: Exception) {
+                      Pair(-1, e.message.orEmpty())
+                  } finally {
+                      conn?.disconnect()
+                  }
+              }
+
+              private fun platformRenk(ad: String): String {
+                  val k = ad.lowercase()
+                  return when {
+                      k.contains("netflix") -> "#B91C1C"
+                      k.contains("disney") -> "#1E3A8A"
+                      k.contains("prime") || k.contains("amazon") -> "#0284C7"
+                      k.contains("apple") -> "#334155"
+                      k.contains("mubi") -> "#1D4ED8"
+                      k.contains("exxen") -> "#CA8A04"
+                      k.contains("blutv") || k.contains("max") -> "#4338CA"
+                      k.contains("gain") -> "#9D174D"
+                      k.contains("tabii") -> "#0F766E"
+                      else -> "#1E293B"
+                  }
+              }
+
+              fun varsayilanPlatformlar(): List<PlatformKaydi> = listOf(
+                  PlatformKaydi(0, "Netflix", "", "#B91C1C"),
+                  PlatformKaydi(0, "Disney+", "", "#1E3A8A"),
+                  PlatformKaydi(0, "Prime Video", "", "#0284C7"),
+                  PlatformKaydi(0, "Max / BluTV", "", "#4338CA"),
+                  PlatformKaydi(0, "Exxen", "", "#CA8A04"),
+                  PlatformKaydi(0, "MUBI", "", "#1D4ED8")
+              )
+
+              fun baglantiTestEt(anahtar: String): Pair<Boolean, String> {
+                  if (anahtar.isBlank()) return Pair(false, "Anahtar boş olamaz.")
+                  val (kod, _) = httpGet("/configuration", anahtar)
+                  return when {
+                      kod in 200..299 -> Pair(true, "TMDB bağlantısı başarılı!")
+                      kod == 401 -> Pair(false, "TMDB anahtarı geçersiz (401).")
+                      kod == -1 -> Pair(false, "Bağlantı kurulamadı. İnterneti kontrol et.")
+                      else -> Pair(false, "Bağlantı hatası (HTTP $kod).")
+                  }
+              }
+
+              fun platformlariGetir(context: Context): Sonuc<List<PlatformKaydi>> {
+                  val anahtar = AyarDeposu.tmdbAnahtariGetir(context)
+                  if (anahtar.isEmpty()) return Sonuc.Hata("TMDB anahtarı girilmemiş.")
+
+                  val harita = LinkedHashMap<Int, Triple<String, String, Int>>()
+                  var sonHataKod = 0
+                  for (tur in listOf("movie", "tv")) {
+                      val (kod, govde) = httpGet("/watch/providers/$tur?language=tr-TR&watch_region=TR", anahtar)
+                      if (kod !in 200..299) {
+                          sonHataKod = kod
+                          continue
+                      }
+                      try {
+                          val dizi = JSONObject(govde).optJSONArray("results") ?: continue
+                          for (i in 0 until dizi.length()) {
+                              val o = dizi.getJSONObject(i)
+                              val id = o.optInt("provider_id", 0)
+                              val ad = o.guvenliString("provider_name")
+                              val logo = o.guvenliString("logo_path")
+                              val sira = o.optInt("display_priority", 999)
+                              if (id > 0 && ad.isNotEmpty() && !harita.containsKey(id)) {
+                                  harita[id] = Triple(ad, logo, sira)
+                              }
+                          }
+                      } catch (_: Exception) {}
+                  }
+
+                  if (harita.isEmpty()) {
+                      return Sonuc.Hata(
+                          if (sonHataKod == 401) "TMDB anahtarı geçersiz (401)."
+                          else "Platform listesi alınamadı (HTTP $sonHataKod)."
+                      )
+                  }
+
+                  val liste = harita.entries
+                      .sortedWith(compareBy({ it.value.third }, { it.value.first.lowercase() }))
+                      .map { (id, v) -> PlatformKaydi(id, v.first, v.second, platformRenk(v.first)) }
+
+                  AyarDeposu.platformCacheKaydet(context, liste)
+                  return Sonuc.Basarili(liste)
+              }
+
+              fun platformIcerikGetir(
+                  context: Context,
+                  providerId: Int,
+                  platformAdi: String,
+                  turFiltresi: String,
+                  sayfa: Int
+              ): Sonuc<SayfaSonucu> {
+                  val anahtar = AyarDeposu.tmdbAnahtariGetir(context)
+                  if (anahtar.isEmpty()) return Sonuc.Hata("TMDB anahtarı girilmemiş.")
+
+                  val turler = when (turFiltresi) {
+                      "movie" -> listOf("movie")
+                      "tv" -> listOf("tv")
+                      else -> listOf("movie", "tv")
+                  }
+
+                  val birlesik = mutableListOf<MedyaOgesi>()
+                  var maxSayfa = 1
+                  var sonHata = 0
+
+                  for (tur in turler) {
+                      val uc = "/discover/$tur?language=tr-TR&watch_region=TR&with_watch_providers=$providerId&sort_by=popularity.desc&page=$sayfa"
+                      val (kod, govde) = httpGet(uc, anahtar)
+                      if (kod !in 200..299) {
+                          sonHata = kod
+                          continue
+                      }
+                      try {
+                          val root = JSONObject(govde)
+                          val tp = root.optInt("total_pages", 1).coerceIn(1, 500)
+                          if (tp > maxSayfa) maxSayfa = tp
+                          val dizi = root.optJSONArray("results") ?: continue
+                          for (i in 0 until dizi.length()) {
+                              medyaParseEt(dizi.getJSONObject(i), tur, platformAdi)?.let { birlesik.add(it) }
+                          }
+                      } catch (_: Exception) {}
+                  }
+
+                  if (birlesik.isEmpty() && sonHata != 0) {
+                      return Sonuc.Hata(
+                          if (sonHata == 401) "TMDB anahtarı geçersiz (401)."
+                          else "İçerikler alınamadı (HTTP $sonHata)."
+                      )
+                  }
+
+                  return Sonuc.Basarili(SayfaSonucu(birlesik.sortedByDescending { it.populerlik }, sayfa, maxSayfa))
+              }
+
+              fun icerikAra(
+                  context: Context,
+                  sorgu: String,
+                  turFiltresi: String,
+                  sayfa: Int
+              ): Sonuc<SayfaSonucu> {
+                  val anahtar = AyarDeposu.tmdbAnahtariGetir(context)
+                  if (anahtar.isEmpty()) return Sonuc.Hata("TMDB anahtarı girilmemiş.")
+                  if (sorgu.isBlank()) return Sonuc.Hata("Arama kelimesi boş.")
+                  val kodlu = URLEncoder.encode(sorgu.trim(), "UTF-8")
+                  val uc = when (turFiltresi) {
+                      "movie" -> "/search/movie?language=tr-TR&query=$kodlu&page=$sayfa"
+                      "tv" -> "/search/tv?language=tr-TR&query=$kodlu&page=$sayfa"
+                      else -> "/search/multi?language=tr-TR&query=$kodlu&page=$sayfa"
+                  }
+
+                  val (kod, govde) = httpGet(uc, anahtar)
+                  if (kod !in 200..299) {
+                      return Sonuc.Hata(if (kod == 401) "TMDB anahtarı geçersiz (401)." else "Arama hatası (HTTP $kod).")
+                  }
+
+                  val sonuc = mutableListOf<MedyaOgesi>()
+                  return try {
+                      val root = JSONObject(govde)
+                      val maxSayfa = root.optInt("total_pages", 1).coerceIn(1, 500)
+                      val dizi = root.optJSONArray("results")
+                      if (dizi != null) {
+                          for (i in 0 until dizi.length()) {
+                              val o = dizi.getJSONObject(i)
+                              val tip = if (turFiltresi == "hepsi") o.guvenliString("media_type") else turFiltresi
+                              if (tip != "movie" && tip != "tv") continue
+                              medyaParseEt(o, tip, "")?.let { sonuc.add(it) }
+                          }
+                      }
+                      Sonuc.Basarili(SayfaSonucu(sonuc, sayfa, maxSayfa))
+                  } catch (_: Exception) {
+                      Sonuc.Hata("Arama sonucu okunamadı.")
+                  }
+              }
+
+              private fun medyaParseEt(o: JSONObject, tur: String, platformAdi: String): MedyaOgesi? {
+                  val id = o.optInt("id", 0)
+                  if (id <= 0) return null
+                  val baslik = if (tur == "tv") {
+                      o.guvenliString("name").ifBlank { o.guvenliString("original_name") }
+                  } else {
+                      o.guvenliString("title").ifBlank { o.guvenliString("original_title") }
+                  }
+                  if (baslik.isBlank()) return null
+                  val orijinal = if (tur == "tv") o.guvenliString("original_name") else o.guvenliString("original_title")
+                  val tarih = if (tur == "tv") o.guvenliString("first_air_date") else o.guvenliString("release_date")
+                  val yil = if (tarih.length >= 4) tarih.substring(0, 4) else ""
+                  return MedyaOgesi(
+                      id = id,
+                      baslik = baslik,
+                      orijinalBaslik = orijinal,
+                      tur = tur,
+                      yil = yil,
+                      ozet = o.guvenliString("overview"),
+                      puan = o.optDouble("vote_average", 0.0).takeIf { !it.isNaN() } ?: 0.0,
+                      posterPath = o.guvenliString("poster_path"),
+                      backdropPath = o.guvenliString("backdrop_path"),
+                      platformAdi = platformAdi,
+                      populerlik = o.optDouble("popularity", 0.0).takeIf { !it.isNaN() } ?: 0.0
+                  )
+              }
+          }
+          EOF
+
+          cat << 'EOF' > tvapp/app/src/main/java/com/yusuf/tvfilm/CeviriYardimcisi.kt
+          package com.yusuf.tvfilm
+
+          import android.content.Context
+          import android.os.Build
+          import android.text.Html
+          import android.util.LruCache
+          import org.json.JSONArray
+          import org.json.JSONObject
+          import java.io.BufferedReader
+          import java.io.InputStreamReader
+          import java.io.OutputStreamWriter
+          import java.net.HttpURLConnection
+          import java.net.URL
+          import java.net.URLEncoder
+          import java.util.regex.Pattern
+
+          data class SrtOgesi(
+              val basMs: Long,
+              val bitMs: Long,
+              val metin: String
+          )
+
+          object CeviriYardimcisi {
+              private val onbellek = LruCache<String, String>(500)
+              private val zamanDeseni = Pattern.compile(
+                  "(?:(\\d{1,2}):)?(\\d{2}):(\\d{2})[,.](\\d{1,3})\\s*-->\\s*(?:(\\d{1,2}):)?(\\d{2}):(\\d{2})[,.](\\d{1,3})"
+              )
+              private val modelDeseni = Regex("^[A-Za-z0-9._-]+$")
+
+              fun onbellekTemizle() {
+                  onbellek.evictAll()
+              }
+
+              fun cevir(context: Context, hamMetin: String): String {
+                  val temiz = hamMetin.replace("\u00A0", " ").replace(Regex("\\s+"), " ").trim()
+                  if (temiz.isEmpty() || temiz.length < 2) return temiz
+                  onbellek.get(temiz)?.let { return it }
+
+                  val mod = AyarDeposu.ceviriModuGetir(context)
+                  val sonuc = if (mod == "gemini") {
+                      val gKey = AyarDeposu.geminiAnahtariGetir(context)
+                      val gModel = AyarDeposu.geminiModelGetir(context).removePrefix("models/").trim()
+                      if (gKey.isNotEmpty() && gModel.isNotEmpty() && modelDeseni.matches(gModel)) {
+                          geminiCevir(temiz, gKey, gModel) ?: myMemoryCevir(temiz)
+                      } else {
+                          myMemoryCevir(temiz)
+                      }
+                  } else {
+                      myMemoryCevir(temiz)
+                  }
+
+                  val finalMetin = sonuc ?: temiz
+                  if (sonuc != null) {
+                      onbellek.put(temiz, finalMetin)
+                  }
+                  return finalMetin
+              }
+
+              private fun myMemoryCevir(metin: String): String? {
+                  var conn: HttpURLConnection? = null
+                  return try {
+                      val q = URLEncoder.encode(metin.take(450), "UTF-8")
+                      val url = URL("https://api.mymemory.translated.net/get?q=$q&langpair=en%7Ctr")
+                      conn = (url.openConnection() as HttpURLConnection).apply {
+                          requestMethod = "GET"
+                          connectTimeout = 6000
+                          readTimeout = 7000
+                          instanceFollowRedirects = true
+                      }
+                      if (conn.responseCode !in 200..299) return null
+                      val govde = BufferedReader(InputStreamReader(conn.inputStream, Charsets.UTF_8)).use { it.readText() }
+                      val root = JSONObject(govde)
+                      val durum = root.optInt("responseStatus", 0)
+                      if (durum != 200 && root.optString("responseStatus") != "200") return null
+                      val ceviri = root.optJSONObject("responseData")?.optString("translatedText")?.trim().orEmpty()
+                      if (ceviri.isEmpty() || ceviri.contains("MYMEMORY WARNING", ignoreCase = true) || ceviri.contains("QUERY LENGTH LIMIT", ignoreCase = true)) {
+                          return null
+                      }
+                      htmlCoz(ceviri)
+                  } catch (_: Exception) {
+                      null
+                  } finally {
+                      conn?.disconnect()
+                  }
+              }
+
+              private fun geminiCevir(metin: String, apiKey: String, model: String): String? {
+                  var conn: HttpURLConnection? = null
+                  return try {
+                      val url = URL("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent")
+                      conn = (url.openConnection() as HttpURLConnection).apply {
+                          requestMethod = "POST"
+                          connectTimeout = 7000
+                          readTimeout = 9000
+                          doOutput = true
+                          setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+                          setRequestProperty("x-goog-api-key", apiKey)
+                      }
+                      val istekJson = JSONObject().apply {
+                          put("contents", JSONArray().apply {
+                              put(JSONObject().apply {
+                                  put("parts", JSONArray().apply {
+                                      put(JSONObject().apply {
+                                          put("text", "Translate this movie subtitle line into natural Turkish. Return ONLY the Turkish translation:\n$metin")
+                                      })
+                                  })
+                              })
+                          })
+                      }
+                      OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use {
+                          it.write(istekJson.toString())
+                          it.flush()
+                      }
+                      if (conn.responseCode !in 200..299) return null
+                      val govde = BufferedReader(InputStreamReader(conn.inputStream, Charsets.UTF_8)).use { it.readText() }
+                      val text = JSONObject(govde)
+                          .optJSONArray("candidates")
+                          ?.optJSONObject(0)
+                          ?.optJSONObject("content")
+                          ?.optJSONArray("parts")
+                          ?.optJSONObject(0)
+                          ?.optString("text")
+                          ?.trim()
+                      text?.takeIf { it.isNotEmpty() }
+                  } catch (_: Exception) {
+                      null
+                  } finally {
+                      conn?.disconnect()
+                  }
+              }
+
+              @Suppress("DEPRECATION")
+              private fun htmlCoz(s: String): String {
+                  return try {
+                      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                          Html.fromHtml(s, Html.FROM_HTML_MODE_LEGACY).toString()
+                      } else {
+                          Html.fromHtml(s).toString()
+                      }
+                  } catch (_: Exception) {
+                      s
+                  }
+              }
+
+              fun srtVeyaVttCoz(hamIcerik: String): List<SrtOgesi> {
+                  val icerik = hamIcerik.removePrefix("\uFEFF").replace("\r\n", "\n").replace("\r", "\n")
+                  val bloklar = icerik.split(Regex("\n\\s*\n+"))
+                  val liste = mutableListOf<SrtOgesi>()
+
+                  for (blok in bloklar) {
+                      val satirlar = blok.lines().map { it.trim() }.filter { it.isNotEmpty() }
+                      if (satirlar.isEmpty()) continue
+                      if (satirlar[0].startsWith("WEBVTT") || satirlar[0].startsWith("NOTE")) continue
+
+                      val zamanIdx = satirlar.indexOfFirst { it.contains("-->") }
+                      if (zamanIdx < 0 || zamanIdx >= satirlar.lastIndex) continue
+
+                      val eslesme = zamanDeseni.matcher(satirlar[zamanIdx])
+                      if (!eslesme.find()) continue
+
+                      val basSaat = eslesme.group(1)?.toLongOrNull() ?: 0L
+                      val basDk = eslesme.group(2)?.toLongOrNull() ?: 0L
+                      val basSn = eslesme.group(3)?.toLongOrNull() ?: 0L
+                      val basMsRaw = eslesme.group(4).orEmpty().padEnd(3, '0').take(3).toLongOrNull() ?: 0L
+
+                      val bitSaat = eslesme.group(5)?.toLongOrNull() ?: 0L
+                      val bitDk = eslesme.group(6)?.toLongOrNull() ?: 0L
+                      val bitSn = eslesme.group(7)?.toLongOrNull() ?: 0L
+                      val bitMsRaw = eslesme.group(8).orEmpty().padEnd(3, '0').take(3).toLongOrNull() ?: 0L
+
+                      val basToplam = ((basSaat * 3600L) + (basDk * 60L) + basSn) * 1000L + basMsRaw
+                      val bitToplam = ((bitSaat * 3600L) + (bitDk * 60L) + bitSn) * 1000L + bitMsRaw
+
+                      val metin = satirlar.subList(zamanIdx + 1, satirlar.size)
+                          .joinToString("\n")
+                          .replace(Regex("<[^>]+>"), "")
+                          .replace(Regex("\\{[^}]+\\}"), "")
+                          .trim()
+
+                      if (metin.isNotEmpty() && bitToplam > basToplam) {
+                          liste.add(SrtOgesi(basToplam, bitToplam, metin))
+                      }
+                  }
+                  return liste.sortedBy { it.basMs }
+              }
+          }
+          EOF
+
+          cat << 'EOF' > tvapp/app/src/main/java/com/yusuf/tvfilm/MainActivity.kt
+          package com.yusuf.tvfilm
+
+          import android.content.Intent
+          import android.graphics.Color
+          import android.graphics.Typeface
+          import android.os.Bundle
+          import android.os.Handler
+          import android.os.Looper
+          import android.text.TextUtils
+          import android.view.Gravity
+          import android.view.View
+          import android.view.ViewGroup
+          import android.widget.Button
+          import android.widget.FrameLayout
+          import android.widget.ImageView
+          import android.widget.LinearLayout
+          import android.widget.ScrollView
+          import android.widget.TextView
+          import android.widget.Toast
+          import androidx.appcompat.app.AlertDialog
+          import androidx.appcompat.app.AppCompatActivity
+          import java.util.concurrent.Executors
+
+          class MainActivity : AppCompatActivity() {
+
+              private lateinit var icerikKapsayici: LinearLayout
+              private var yenileBtn: Button? = null
+              private val havuz = Executors.newSingleThreadExecutor()
+              private val anaThread = Handler(Looper.getMainLooper())
+              private var platformYukleniyor = false
+
+              override fun onCreate(savedInstanceState: Bundle?) {
+                  super.onCreate(savedInstanceState)
+
+                  val kaydirma = ScrollView(this).apply {
+                      isFillViewport = true
+                      setBackgroundColor(Color.parseColor("#101216"))
+                  }
+
+                  val anaKutu = LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                      setPadding(TvUi.dp(this@MainActivity, 18), TvUi.dp(this@MainActivity, 16), TvUi.dp(this@MainActivity, 18), TvUi.dp(this@MainActivity, 28))
+                  }
+
+                  val ustBar = LinearLayout(this).apply {
+                      orientation = LinearLayout.HORIZONTAL
+                      gravity = Gravity.CENTER_VERTICAL
+                      layoutParams = LinearLayout.LayoutParams(
+                          ViewGroup.LayoutParams.MATCH_PARENT,
+                          ViewGroup.LayoutParams.WRAP_CONTENT
+                      ).apply {
+                          bottomMargin = TvUi.dp(this@MainActivity, 16)
+                      }
+                  }
+
+                  val baslik = TextView(this).apply {
+                      text = "SAHİN İZLE"
+                      textSize = 26f
+                      typeface = Typeface.DEFAULT_BOLD
+                      setTextColor(Color.WHITE)
+                      layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                  }
+
+                  val araBtn = Button(this).apply {
+                      text = "Ara"
+                      textSize = 14f
+                      isAllCaps = false
+                      isFocusable = true
+                      setTextColor(Color.WHITE)
+                      setPadding(TvUi.dp(this@MainActivity, 16), TvUi.dp(this@MainActivity, 8), TvUi.dp(this@MainActivity, 16), TvUi.dp(this@MainActivity, 8))
+                      background = TvUi.butonArkaPlan(this@MainActivity, "#1E293B", "#0284C7", "#FFFFFF")
+                      layoutParams = LinearLayout.LayoutParams(
+                          ViewGroup.LayoutParams.WRAP_CONTENT,
+                          ViewGroup.LayoutParams.WRAP_CONTENT
+                      ).apply {
+                          rightMargin = TvUi.dp(this@MainActivity, 8)
+                      }
+                      setOnClickListener {
+                          if (AyarDeposu.tmdbAnahtariGetir(this@MainActivity).isEmpty()) {
+                              tmdbUyarisiGoster()
+                          } else {
+                              val i = Intent(this@MainActivity, PlatformKatalogActivity::class.java)
+                              i.putExtra("PROVIDER_ID", -1)
+                              i.putExtra("PLATFORM_ADI", "Tüm Platformlarda Ara")
+                              startActivity(i)
+                          }
+                      }
+                  }
+
+                  val ayarlarBtn = Button(this).apply {
+                      text = "Ayarlar"
+                      textSize = 14f
+                      isAllCaps = false
+                      isFocusable = true
+                      setTextColor(Color.WHITE)
+                      setPadding(TvUi.dp(this@MainActivity, 16), TvUi.dp(this@MainActivity, 8), TvUi.dp(this@MainActivity, 16), TvUi.dp(this@MainActivity, 8))
+                      background = TvUi.butonArkaPlan(this@MainActivity, "#2D333B", "#1E88E5", "#FFFFFF")
+                      setOnClickListener {
+                          startActivity(Intent(this@MainActivity, AyarlarActivity::class.java))
+                      }
+                  }
+
+                  ustBar.addView(baslik)
+                  ustBar.addView(araBtn)
+                  ustBar.addView(ayarlarBtn)
+
+                  icerikKapsayici = LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                  }
+
+                  anaKutu.addView(ustBar)
+                  anaKutu.addView(icerikKapsayici)
+                  kaydirma.addView(anaKutu)
+                  setContentView(kaydirma)
+              }
+
+              override fun onResume() {
+                  super.onResume()
+                  ekraniOlustur()
+                  val anahtarVar = AyarDeposu.tmdbAnahtariGetir(this).isNotEmpty()
+                  val (onbellek, zaman) = AyarDeposu.platformCacheGetir(this)
+                  val bayat = System.currentTimeMillis() - zaman > 24L * 60L * 60L * 1000L
+                  if (anahtarVar && (onbellek.isEmpty() || bayat) && !platformYukleniyor) {
+                      platformlariYenile(sessiz = onbellek.isNotEmpty())
+                  }
+              }
+
+              private fun platformlariYenile(sessiz: Boolean) {
+                  if (platformYukleniyor) return
+                  platformYukleniyor = true
+                  yenileBtn?.apply {
+                      text = "Yükleniyor..."
+                      isEnabled = false
+                  }
+                  havuz.execute {
+                      val sonuc = TmdbClient.platformlariGetir(this@MainActivity)
+                      anaThread.post {
+                          platformYukleniyor = false
+                          if (isFinishing || isDestroyed) return@post
+                          when (sonuc) {
+                              is Sonuc.Basarili -> {
+                                  if (!sessiz) {
+                                      Toast.makeText(
+                                          this@MainActivity,
+                                          "${sonuc.veri.size} platform güncellendi.",
+                                          Toast.LENGTH_SHORT
+                                      ).show()
+                                  }
+                                  ekraniOlustur()
+                              }
+                              is Sonuc.Hata -> {
+                                  if (!sessiz) {
+                                      Toast.makeText(this@MainActivity, sonuc.mesaj, Toast.LENGTH_LONG).show()
+                                  }
+                                  yenileBtn?.apply {
+                                      text = "Yenile"
+                                      isEnabled = true
+                                  }
+                              }
+                          }
+                      }
+                  }
+              }
+
+              private fun ekraniOlustur() {
+                  icerikKapsayici.removeAllViews()
+                  yenileBtn = null
+                  val anahtarVar = AyarDeposu.tmdbAnahtariGetir(this).isNotEmpty()
+
+                  if (!anahtarVar) {
+                      val bilgiKutu = LinearLayout(this).apply {
+                          orientation = LinearLayout.VERTICAL
+                          setPadding(TvUi.dp(this@MainActivity, 16), TvUi.dp(this@MainActivity, 14), TvUi.dp(this@MainActivity, 16), TvUi.dp(this@MainActivity, 14))
+                          background = TvUi.kartArkaPlan(this@MainActivity, "#162032", "#1E88E5", 12)
+                          layoutParams = LinearLayout.LayoutParams(
+                              ViewGroup.LayoutParams.MATCH_PARENT,
+                              ViewGroup.LayoutParams.WRAP_CONTENT
+                          ).apply {
+                              bottomMargin = TvUi.dp(this@MainActivity, 16)
+                          }
+                      }
+                      bilgiKutu.addView(TextView(this).apply {
+                          text = "Platform kataloglarını açmak için TMDB anahtarı ekle"
+                          textSize = 15f
+                          typeface = Typeface.DEFAULT_BOLD
+                          setTextColor(Color.WHITE)
+                          setPadding(0, 0, 0, TvUi.dp(this@MainActivity, 4))
+                      })
+                      bilgiKutu.addView(TextView(this).apply {
+                          text = "Ücretsiz themoviedb.org anahtarını Ayarlar'a girince Türkiye'deki tüm platformların film ve dizileri afişleriyle gelir."
+                          textSize = 13f
+                          setTextColor(Color.parseColor("#CBD5E1"))
+                          setPadding(0, 0, 0, TvUi.dp(this@MainActivity, 10))
+                      })
+                      bilgiKutu.addView(Button(this).apply {
+                          text = "Ayarlara Git"
+                          textSize = 13f
+                          isAllCaps = false
+                          isFocusable = true
+                          setTextColor(Color.WHITE)
+                          setPadding(TvUi.dp(this@MainActivity, 16), TvUi.dp(this@MainActivity, 8), TvUi.dp(this@MainActivity, 16), TvUi.dp(this@MainActivity, 8))
+                          background = TvUi.butonArkaPlan(this@MainActivity, "#1E88E5", "#29B6F6", "#FFFFFF")
+                          layoutParams = LinearLayout.LayoutParams(
+                              ViewGroup.LayoutParams.WRAP_CONTENT,
+                              ViewGroup.LayoutParams.WRAP_CONTENT
+                          )
+                          setOnClickListener {
+                              startActivity(Intent(this@MainActivity, AyarlarActivity::class.java))
+                          }
+                      })
+                      icerikKapsayici.addView(bilgiKutu)
+                  }
+
+                  val (onbellekPlatform, _) = AyarDeposu.platformCacheGetir(this)
+                  val platformListesi = if (anahtarVar && onbellekPlatform.isNotEmpty()) {
+                      onbellekPlatform
+                  } else {
+                      TmdbClient.varsayilanPlatformlar()
+                  }
+
+                  val platformBaslikSatir = LinearLayout(this).apply {
+                      orientation = LinearLayout.HORIZONTAL
+                      gravity = Gravity.CENTER_VERTICAL
+                      layoutParams = LinearLayout.LayoutParams(
+                          ViewGroup.LayoutParams.MATCH_PARENT,
+                          ViewGroup.LayoutParams.WRAP_CONTENT
+                      ).apply {
+                          bottomMargin = TvUi.dp(this@MainActivity, 10)
+                      }
+                  }
+                  platformBaslikSatir.addView(TextView(this).apply {
+                      text = if (anahtarVar && onbellekPlatform.isNotEmpty()) {
+                          "Platformlar (${platformListesi.size})"
+                      } else {
+                          "Platformlar"
+                      }
+                      textSize = 18f
+                      typeface = Typeface.DEFAULT_BOLD
+                      setTextColor(Color.parseColor("#E2E8F0"))
+                      layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                  })
+                  if (anahtarVar) {
+                      val btn = Button(this).apply {
+                          text = if (platformYukleniyor) "Yükleniyor..." else "Yenile"
+                          textSize = 12f
+                          isAllCaps = false
+                          isFocusable = true
+                          isEnabled = !platformYukleniyor
+                          setTextColor(Color.WHITE)
+                          setPadding(TvUi.dp(this@MainActivity, 12), TvUi.dp(this@MainActivity, 6), TvUi.dp(this@MainActivity, 12), TvUi.dp(this@MainActivity, 6))
+                          background = TvUi.butonArkaPlan(this@MainActivity, "#1E293B", "#334155", "#FFFFFF")
+                          setOnClickListener {
+                              platformlariYenile(sessiz = false)
+                          }
+                      }
+                      yenileBtn = btn
+                      platformBaslikSatir.addView(btn)
+                  }
+                  icerikKapsayici.addView(platformBaslikSatir)
+
+                  val platformSutun = TvUi.sutunSayisi(this, 165, 2, 5)
+                  platformIzgaraEkle(platformListesi, platformSutun)
+
+                  val medyaSutun = TvUi.sutunSayisi(this, 130, 2, 5)
+
+                  val sonIzlenenler = GecmisDeposu.sonIzlenenleriGetir(this)
+                  if (sonIzlenenler.isNotEmpty()) {
+                      bolumBasligiEkle("Kaldığın Yer")
+                      medyaIzgaraEkle(sonIzlenenler.take(medyaSutun), medyaSutun)
+                  }
+
+                  val favoriler = GecmisDeposu.favorileriGetir(this)
+                  if (favoriler.isNotEmpty()) {
+                      bolumBasligiEkle("Favoriler (${favoriler.size})")
+                      medyaIzgaraEkle(favoriler.take(medyaSutun * 2), medyaSutun)
+                  }
+
+                  val siteBaslikSatir = LinearLayout(this).apply {
+                      orientation = LinearLayout.HORIZONTAL
+                      gravity = Gravity.CENTER_VERTICAL
+                      layoutParams = LinearLayout.LayoutParams(
+                          ViewGroup.LayoutParams.MATCH_PARENT,
+                          ViewGroup.LayoutParams.WRAP_CONTENT
+                      ).apply {
+                          topMargin = TvUi.dp(this@MainActivity, 18)
+                          bottomMargin = TvUi.dp(this@MainActivity, 10)
+                      }
+                  }
+                  siteBaslikSatir.addView(TextView(this).apply {
+                      text = "Sitelerim"
+                      textSize = 18f
+                      typeface = Typeface.DEFAULT_BOLD
+                      setTextColor(Color.parseColor("#E2E8F0"))
+                      layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                  })
+                  siteBaslikSatir.addView(Button(this).apply {
+                      text = "Düzenle"
+                      textSize = 12f
+                      isAllCaps = false
+                      isFocusable = true
+                      setTextColor(Color.WHITE)
+                      setPadding(TvUi.dp(this@MainActivity, 12), TvUi.dp(this@MainActivity, 6), TvUi.dp(this@MainActivity, 12), TvUi.dp(this@MainActivity, 6))
+                      background = TvUi.butonArkaPlan(this@MainActivity, "#1E293B", "#1E88E5", "#FFFFFF")
+                      setOnClickListener {
+                          startActivity(Intent(this@MainActivity, SiteAyarlariActivity::class.java))
+                      }
+                  })
+                  icerikKapsayici.addView(siteBaslikSatir)
+
+                  val siteler = SiteDeposu.listeyiGetir(this)
+                  if (siteler.isEmpty()) {
+                      val bos = Button(this).apply {
+                          text = "+ Filmlerin Alınacağı Site Ekle"
+                          textSize = 14f
+                          isAllCaps = false
+                          isFocusable = true
+                          setTextColor(Color.WHITE)
+                          setPadding(TvUi.dp(this@MainActivity, 18), TvUi.dp(this@MainActivity, 12), TvUi.dp(this@MainActivity, 18), TvUi.dp(this@MainActivity, 12))
+                          background = TvUi.butonArkaPlan(this@MainActivity, "#1E293B", "#1E88E5", "#FFFFFF")
+                          setOnClickListener {
+                              startActivity(Intent(this@MainActivity, SiteAyarlariActivity::class.java))
+                          }
+                      }
+                      icerikKapsayici.addView(bos)
+                  } else {
+                      for (site in siteler) {
+                          val kart = LinearLayout(this).apply {
+                              orientation = LinearLayout.HORIZONTAL
+                              gravity = Gravity.CENTER_VERTICAL
+                              isClickable = true
+                              isFocusable = true
+                              descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
+                              setPadding(TvUi.dp(this@MainActivity, 16), TvUi.dp(this@MainActivity, 14), TvUi.dp(this@MainActivity, 16), TvUi.dp(this@MainActivity, 14))
+                              background = TvUi.butonArkaPlan(this@MainActivity, "#1A1E26", "#263242", "#29B6F6", 12)
+                              layoutParams = LinearLayout.LayoutParams(
+                                  ViewGroup.LayoutParams.MATCH_PARENT,
+                                  ViewGroup.LayoutParams.WRAP_CONTENT
+                              ).apply {
+                                  bottomMargin = TvUi.dp(this@MainActivity, 10)
+                              }
+                              setOnClickListener {
+                                  val intent = Intent(this@MainActivity, OynaticiWebActivity::class.java)
+                                  intent.putExtra("VIDEO_URL", site.url)
+                                  intent.putExtra("SITE_AD", site.ad)
+                                  intent.putExtra("SITE_ID", site.id)
+                                  startActivity(intent)
+                              }
+                          }
+                          val yaziAlani = LinearLayout(this).apply {
+                              orientation = LinearLayout.VERTICAL
+                              layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                                  rightMargin = TvUi.dp(this@MainActivity, 12)
+                              }
+                          }
+                          yaziAlani.addView(TextView(this).apply {
+                              text = site.ad
+                              textSize = 17f
+                              typeface = Typeface.DEFAULT_BOLD
+                              setTextColor(Color.WHITE)
+                              isSingleLine = true
+                              ellipsize = TextUtils.TruncateAt.END
+                          })
+                          yaziAlani.addView(TextView(this).apply {
+                              text = if (site.aramaSablonu.contains("{query}")) {
+                                  "${site.url}  •  Oto arama hazır"
+                              } else {
+                                  site.url
+                              }
+                              textSize = 12f
+                              setTextColor(Color.parseColor("#94A3B8"))
+                              isSingleLine = true
+                              ellipsize = TextUtils.TruncateAt.END
+                          })
+                          kart.addView(yaziAlani)
+                          kart.addView(TextView(this).apply {
+                              text = "Aç  ▶"
+                              textSize = 14f
+                              typeface = Typeface.DEFAULT_BOLD
+                              setTextColor(Color.parseColor("#81D4FA"))
+                          })
+                          icerikKapsayici.addView(kart)
+                      }
+                  }
+              }
+
+              private fun bolumBasligiEkle(baslikMetni: String) {
+                  icerikKapsayici.addView(TextView(this).apply {
+                      text = baslikMetni
+                      textSize = 18f
+                      typeface = Typeface.DEFAULT_BOLD
+                      setTextColor(Color.parseColor("#E2E8F0"))
+                      setPadding(0, TvUi.dp(this@MainActivity, 18), 0, TvUi.dp(this@MainActivity, 10))
+                  })
+              }
+
+              private fun platformIzgaraEkle(liste: List<PlatformKaydi>, sutun: Int) {
+                  var i = 0
+                  while (i < liste.size) {
+                      val satir = LinearLayout(this).apply {
+                          orientation = LinearLayout.HORIZONTAL
+                          layoutParams = LinearLayout.LayoutParams(
+                              ViewGroup.LayoutParams.MATCH_PARENT,
+                              ViewGroup.LayoutParams.WRAP_CONTENT
+                          ).apply {
+                              bottomMargin = TvUi.dp(this@MainActivity, 10)
+                          }
+                      }
+                      for (s in 0 until sutun) {
+                          val lp = LinearLayout.LayoutParams(0, TvUi.dp(this, 78), 1f).apply {
+                              if (s < sutun - 1) rightMargin = TvUi.dp(this@MainActivity, 10)
+                          }
+                          if (i + s < liste.size) {
+                              val p = liste[i + s]
+                              val kart = LinearLayout(this).apply {
+                                  orientation = LinearLayout.HORIZONTAL
+                                  gravity = Gravity.CENTER_VERTICAL
+                                  isClickable = true
+                                  isFocusable = true
+                                  descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
+                                  setPadding(TvUi.dp(this@MainActivity, 12), TvUi.dp(this@MainActivity, 10), TvUi.dp(this@MainActivity, 12), TvUi.dp(this@MainActivity, 10))
+                                  background = TvUi.butonArkaPlan(this@MainActivity, p.renkHex, "#334155", "#FFFFFF", 12)
+                                  layoutParams = lp
+                                  setOnClickListener {
+                                      if (p.id <= 0 || AyarDeposu.tmdbAnahtariGetir(this@MainActivity).isEmpty()) {
+                                          tmdbUyarisiGoster()
+                                      } else {
+                                          val intent = Intent(this@MainActivity, PlatformKatalogActivity::class.java)
+                                          intent.putExtra("PROVIDER_ID", p.id)
+                                          intent.putExtra("PLATFORM_ADI", p.ad)
+                                          startActivity(intent)
+                                      }
+                                  }
+                              }
+                              if (p.logoPath.isNotEmpty()) {
+                                  val logo = ImageView(this).apply {
+                                      scaleType = ImageView.ScaleType.CENTER_CROP
+                                      background = TvUi.kartArkaPlan(this@MainActivity, "#FFFFFF", "#FFFFFF", 8)
+                                      layoutParams = LinearLayout.LayoutParams(
+                                          TvUi.dp(this@MainActivity, 44),
+                                          TvUi.dp(this@MainActivity, 44)
+                                      ).apply {
+                                          rightMargin = TvUi.dp(this@MainActivity, 10)
+                                      }
+                                  }
+                                  ResimYukleyici.yukle(logo, p.logoUrl())
+                                  kart.addView(logo)
+                              }
+                              kart.addView(TextView(this).apply {
+                                  text = p.ad
+                                  textSize = 15f
+                                  typeface = Typeface.DEFAULT_BOLD
+                                  setTextColor(Color.WHITE)
+                                  maxLines = 2
+                                  ellipsize = TextUtils.TruncateAt.END
+                                  layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                              })
+                              satir.addView(kart)
+                          } else {
+                              satir.addView(View(this).apply { layoutParams = lp })
+                          }
+                      }
+                      icerikKapsayici.addView(satir)
+                      i += sutun
+                  }
+              }
+
+              private fun medyaIzgaraEkle(liste: List<MedyaOgesi>, sutun: Int) {
+                  val ekranGen = resources.displayMetrics.widthPixels - TvUi.dp(this, 36)
+                  val bosluk = TvUi.dp(this, 10)
+                  val kartGen = (ekranGen - bosluk * (sutun - 1)) / sutun
+                  val posterYuk = (kartGen * 1.42).toInt().coerceAtLeast(TvUi.dp(this, 150))
+
+                  var i = 0
+                  while (i < liste.size) {
+                      val satir = LinearLayout(this).apply {
+                          orientation = LinearLayout.HORIZONTAL
+                          layoutParams = LinearLayout.LayoutParams(
+                              ViewGroup.LayoutParams.MATCH_PARENT,
+                              ViewGroup.LayoutParams.WRAP_CONTENT
+                          ).apply {
+                              bottomMargin = bosluk
+                          }
+                      }
+                      for (s in 0 until sutun) {
+                          val lp = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                              if (s < sutun - 1) rightMargin = bosluk
+                          }
+                          if (i + s < liste.size) {
+                              val oge = liste[i + s]
+                              val kart = LinearLayout(this).apply {
+                                  orientation = LinearLayout.VERTICAL
+                                  isClickable = true
+                                  isFocusable = true
+                                  descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
+                                  setPadding(TvUi.dp(this@MainActivity, 4), TvUi.dp(this@MainActivity, 4), TvUi.dp(this@MainActivity, 4), TvUi.dp(this@MainActivity, 8))
+                                  background = TvUi.butonArkaPlan(this@MainActivity, "#1A1E26", "#263242", "#29B6F6", 10)
+                                  layoutParams = lp
+                                  setOnClickListener {
+                                      val intent = Intent(this@MainActivity, IcerikDetayActivity::class.java)
+                                      intent.putExtra("MEDYA_JSON", oge.toJson().toString())
+                                      startActivity(intent)
+                                  }
+                              }
+                              val kutu = FrameLayout(this).apply {
+                                  layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, posterYuk)
+                                  setBackgroundColor(Color.parseColor("#252B36"))
+                              }
+                              val poster = ImageView(this).apply {
+                                  scaleType = ImageView.ScaleType.CENTER_CROP
+                                  layoutParams = FrameLayout.LayoutParams(
+                                      FrameLayout.LayoutParams.MATCH_PARENT,
+                                      FrameLayout.LayoutParams.MATCH_PARENT
+                                  )
+                              }
+                              ResimYukleyici.yukle(poster, oge.posterUrl())
+                              kutu.addView(poster)
+                              kutu.addView(TextView(this).apply {
+                                  text = oge.turEtiketi()
+                                  textSize = 10f
+                                  setTextColor(Color.WHITE)
+                                  setPadding(TvUi.dp(this@MainActivity, 6), TvUi.dp(this@MainActivity, 2), TvUi.dp(this@MainActivity, 6), TvUi.dp(this@MainActivity, 2))
+                                  background = TvUi.kartArkaPlan(this@MainActivity, "#AA000000", "#44FFFFFF", 6)
+                                  layoutParams = FrameLayout.LayoutParams(
+                                      FrameLayout.LayoutParams.WRAP_CONTENT,
+                                      FrameLayout.LayoutParams.WRAP_CONTENT,
+                                      Gravity.TOP or Gravity.START
+                                  ).apply {
+                                      setMargins(TvUi.dp(this@MainActivity, 6), TvUi.dp(this@MainActivity, 6), 0, 0)
+                                  }
+                              })
+                              kart.addView(kutu)
+                              kart.addView(TextView(this).apply {
+                                  text = oge.baslik
+                                  textSize = 13f
+                                  typeface = Typeface.DEFAULT_BOLD
+                                  setTextColor(Color.WHITE)
+                                  maxLines = 2
+                                  ellipsize = TextUtils.TruncateAt.END
+                                  setPadding(TvUi.dp(this@MainActivity, 4), TvUi.dp(this@MainActivity, 6), TvUi.dp(this@MainActivity, 4), 0)
+                              })
+                              satir.addView(kart)
+                          } else {
+                              satir.addView(View(this).apply { layoutParams = lp })
+                          }
+                      }
+                      icerikKapsayici.addView(satir)
+                      i += sutun
+                  }
+              }
+
+              private fun tmdbUyarisiGoster() {
+                  AlertDialog.Builder(this)
+                      .setTitle("TMDB API Anahtarı Gerekli")
+                      .setMessage("Netflix, Exxen, Disney+ gibi tüm platformların güncel film ve dizi listesini çekmek için ücretsiz themoviedb.org anahtarını Ayarlar bölümüne girmen yeterli.")
+                      .setPositiveButton("Ayarlara Git") { _, _ ->
+                          startActivity(Intent(this, AyarlarActivity::class.java))
+                      }
+                      .setNegativeButton("Kapat", null)
+                      .show()
+              }
+
+              override fun onDestroy() {
+                  havuz.shutdownNow()
+                  anaThread.removeCallbacksAndMessages(null)
+                  super.onDestroy()
+              }
+          }
+          EOF
+
+          cat << 'EOF' > tvapp/app/src/main/java/com/yusuf/tvfilm/PlatformKatalogActivity.kt
+          package com.yusuf.tvfilm
+
+          import android.content.Intent
+          import android.graphics.Color
+          import android.graphics.Typeface
+          import android.os.Bundle
+          import android.os.Handler
+          import android.os.Looper
+          import android.text.InputType
+          import android.text.TextUtils
+          import android.view.Gravity
+          import android.view.View
+          import android.view.ViewGroup
+          import android.view.inputmethod.EditorInfo
+          import android.widget.Button
+          import android.widget.EditText
+          import android.widget.FrameLayout
+          import android.widget.ImageView
+          import android.widget.LinearLayout
+          import android.widget.ProgressBar
+          import android.widget.TextView
+          import android.widget.Toast
+          import androidx.appcompat.app.AppCompatActivity
+          import androidx.recyclerview.widget.GridLayoutManager
+          import androidx.recyclerview.widget.RecyclerView
+          import java.util.Locale
+          import java.util.concurrent.Executors
+
+          class PlatformKatalogActivity : AppCompatActivity() {
+
+              private var providerId = -1
+              private var platformAdi = ""
+              private var turFiltresi = "hepsi"
+              private var aktifArama = ""
+              private var mevcutSayfa = 1
+              private var toplamSayfa = 1
+              private var yukleniyor = false
+
+              private val veriler = mutableListOf<MedyaOgesi>()
+              private lateinit var adapter: PosterAdapter
+              private lateinit var durumYazi: TextView
+              private lateinit var yuklemeBar: ProgressBar
+              private lateinit var dahaFazlaBtn: Button
+              private lateinit var aramaKutusu: EditText
+              private lateinit var btnHepsi: Button
+              private lateinit var btnFilm: Button
+              private lateinit var btnDizi: Button
+
+              private val havuz = Executors.newSingleThreadExecutor()
+              private val anaThread = Handler(Looper.getMainLooper())
+
+              override fun onCreate(savedInstanceState: Bundle?) {
+                  super.onCreate(savedInstanceState)
+
+                  providerId = intent.getIntExtra("PROVIDER_ID", -1)
+                  platformAdi = intent.getStringExtra("PLATFORM_ADI").orEmpty().ifBlank { "Katalog" }
+
+                  val anaKutu = LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                      setBackgroundColor(Color.parseColor("#101216"))
+                      setPadding(TvUi.dp(this@PlatformKatalogActivity, 14), TvUi.dp(this@PlatformKatalogActivity, 12), TvUi.dp(this@PlatformKatalogActivity, 14), TvUi.dp(this@PlatformKatalogActivity, 12))
+                  }
+
+                  val ustBar = LinearLayout(this).apply {
+                      orientation = LinearLayout.HORIZONTAL
+                      gravity = Gravity.CENTER_VERTICAL
+                      layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                          bottomMargin = TvUi.dp(this@PlatformKatalogActivity, 10)
+                      }
+                  }
+
+                  ustBar.addView(Button(this).apply {
+                      text = "← Geri"
+                      textSize = 13f
+                      isAllCaps = false
+                      isFocusable = true
+                      setTextColor(Color.WHITE)
+                      setPadding(TvUi.dp(this@PlatformKatalogActivity, 14), TvUi.dp(this@PlatformKatalogActivity, 6), TvUi.dp(this@PlatformKatalogActivity, 14), TvUi.dp(this@PlatformKatalogActivity, 6))
+                      background = TvUi.butonArkaPlan(this@PlatformKatalogActivity, "#2D333B", "#455A64", "#FFFFFF")
+                      layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                          rightMargin = TvUi.dp(this@PlatformKatalogActivity, 12)
+                      }
+                      setOnClickListener { finish() }
+                  })
+
+                  ustBar.addView(TextView(this).apply {
+                      text = platformAdi
+                      textSize = 21f
+                      typeface = Typeface.DEFAULT_BOLD
+                      setTextColor(Color.WHITE)
+                      isSingleLine = true
+                      ellipsize = TextUtils.TruncateAt.END
+                      layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                  })
+
+                  val filtreBar = LinearLayout(this).apply {
+                      orientation = LinearLayout.HORIZONTAL
+                      layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                          bottomMargin = TvUi.dp(this@PlatformKatalogActivity, 8)
+                      }
+                  }
+
+                  btnHepsi = filtreButonu("Hepsi") { filtreDegistir("hepsi") }
+                  btnFilm = filtreButonu("Film") { filtreDegistir("movie") }
+                  btnDizi = filtreButonu("Dizi") { filtreDegistir("tv") }
+                  filtreBar.addView(btnHepsi)
+                  filtreBar.addView(btnFilm)
+                  filtreBar.addView(btnDizi)
+
+                  val aramaSatir = LinearLayout(this).apply {
+                      orientation = LinearLayout.HORIZONTAL
+                      gravity = Gravity.CENTER_VERTICAL
+                      layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                          bottomMargin = TvUi.dp(this@PlatformKatalogActivity, 8)
+                      }
+                  }
+
+                  aramaKutusu = EditText(this).apply {
+                      hint = "Film veya dizi ara..."
+                      setTextColor(Color.WHITE)
+                      setHintTextColor(Color.parseColor("#94A3B8"))
+                      textSize = 14f
+                      isSingleLine = true
+                      inputType = InputType.TYPE_CLASS_TEXT
+                      imeOptions = EditorInfo.IME_ACTION_SEARCH
+                      setPadding(TvUi.dp(this@PlatformKatalogActivity, 12), TvUi.dp(this@PlatformKatalogActivity, 8), TvUi.dp(this@PlatformKatalogActivity, 12), TvUi.dp(this@PlatformKatalogActivity, 8))
+                      background = TvUi.kartArkaPlan(this@PlatformKatalogActivity, "#1A1E26", "#334155", 8)
+                      layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                          rightMargin = TvUi.dp(this@PlatformKatalogActivity, 8)
+                      }
+                      setOnEditorActionListener { _, actionId, _ ->
+                          if (actionId == EditorInfo.IME_ACTION_SEARCH || actionId == EditorInfo.IME_ACTION_DONE) {
+                              aktifArama = text.toString().trim()
+                              yenidenYukle()
+                              true
+                          } else {
+                              false
+                          }
+                      }
+                  }
+
+                  aramaSatir.addView(aramaKutusu)
+                  aramaSatir.addView(Button(this).apply {
+                      text = "Ara"
+                      textSize = 13f
+                      isAllCaps = false
+                      isFocusable = true
+                      setTextColor(Color.WHITE)
+                      setPadding(TvUi.dp(this@PlatformKatalogActivity, 14), TvUi.dp(this@PlatformKatalogActivity, 8), TvUi.dp(this@PlatformKatalogActivity, 14), TvUi.dp(this@PlatformKatalogActivity, 8))
+                      background = TvUi.butonArkaPlan(this@PlatformKatalogActivity, "#1E88E5", "#29B6F6", "#FFFFFF")
+                      layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                          rightMargin = TvUi.dp(this@PlatformKatalogActivity, 6)
+                      }
+                      setOnClickListener {
+                          aktifArama = aramaKutusu.text.toString().trim()
+                          yenidenYukle()
+                      }
+                  })
+                  aramaSatir.addView(Button(this).apply {
+                      text = "Temizle"
+                      textSize = 13f
+                      isAllCaps = false
+                      isFocusable = true
+                      setTextColor(Color.WHITE)
+                      setPadding(TvUi.dp(this@PlatformKatalogActivity, 10), TvUi.dp(this@PlatformKatalogActivity, 8), TvUi.dp(this@PlatformKatalogActivity, 10), TvUi.dp(this@PlatformKatalogActivity, 8))
+                      background = TvUi.butonArkaPlan(this@PlatformKatalogActivity, "#2D333B", "#475569", "#FFFFFF")
+                      setOnClickListener {
+                          aramaKutusu.setText("")
+                          aktifArama = ""
+                          if (providerId > 0) yenidenYukle() else {
+                              veriler.clear()
+                              adapter.notifyDataSetChanged()
+                              durumYazi.text = "Aramak için bir film veya dizi adı yaz."
+                              durumYazi.visibility = View.VISIBLE
+                              dahaFazlaBtn.visibility = View.GONE
+                          }
+                      }
+                  })
+
+                  yuklemeBar = ProgressBar(this).apply {
+                      visibility = View.GONE
+                      layoutParams = LinearLayout.LayoutParams(TvUi.dp(this@PlatformKatalogActivity, 32), TvUi.dp(this@PlatformKatalogActivity, 32)).apply {
+                          gravity = Gravity.CENTER_HORIZONTAL
+                          bottomMargin = TvUi.dp(this@PlatformKatalogActivity, 6)
+                      }
+                  }
+
+                  durumYazi = TextView(this).apply {
+                      textSize = 14f
+                      setTextColor(Color.parseColor("#CBD5E1"))
+                      gravity = Gravity.CENTER
+                      visibility = View.GONE
+                      setPadding(0, TvUi.dp(this@PlatformKatalogActivity, 14), 0, TvUi.dp(this@PlatformKatalogActivity, 14))
+                  }
+
+                  val sutun = TvUi.sutunSayisi(this, 150, 2, 6)
+                  val liste = RecyclerView(this).apply {
+                      layoutManager = GridLayoutManager(this@PlatformKatalogActivity, sutun)
+                      layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
+                  }
+
+                  adapter = PosterAdapter(veriler, sutun) { oge ->
+                      val intent = Intent(this, IcerikDetayActivity::class.java)
+                      intent.putExtra("MEDYA_JSON", oge.toJson().toString())
+                      startActivity(intent)
+                  }
+                  liste.adapter = adapter
+
+                  dahaFazlaBtn = Button(this).apply {
+                      text = "Daha Fazla Yükle"
+                      textSize = 14f
+                      isAllCaps = false
+                      isFocusable = true
+                      setTextColor(Color.WHITE)
+                      visibility = View.GONE
+                      setPadding(TvUi.dp(this@PlatformKatalogActivity, 18), TvUi.dp(this@PlatformKatalogActivity, 10), TvUi.dp(this@PlatformKatalogActivity, 18), TvUi.dp(this@PlatformKatalogActivity, 10))
+                      background = TvUi.butonArkaPlan(this@PlatformKatalogActivity, "#1E293B", "#1E88E5", "#FFFFFF")
+                      layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                          topMargin = TvUi.dp(this@PlatformKatalogActivity, 8)
+                      }
+                      setOnClickListener {
+                          if (!yukleniyor && mevcutSayfa < toplamSayfa) {
+                              veriCek(sayfa = mevcutSayfa + 1, ekle = true)
+                          }
+                      }
+                  }
+
+                  anaKutu.addView(ustBar)
+                  anaKutu.addView(filtreBar)
+                  anaKutu.addView(aramaSatir)
+                  anaKutu.addView(yuklemeBar)
+                  anaKutu.addView(durumYazi)
+                  anaKutu.addView(liste)
+                  anaKutu.addView(dahaFazlaBtn)
+                  setContentView(anaKutu)
+
+                  filtreRenkGuncelle()
+                  if (providerId > 0) {
+                      veriCek(sayfa = 1, ekle = false)
+                  } else {
+                      durumYazi.text = "Aramak için yukarıya film veya dizi adı yazıp Ara'ya bas."
+                      durumYazi.visibility = View.VISIBLE
+                      aramaKutusu.requestFocus()
+                  }
+              }
+
+              private fun filtreButonu(yazi: String, tikla: () -> Unit): Button = Button(this).apply {
+                  text = yazi
+                  textSize = 13f
+                  isAllCaps = false
+                  isFocusable = true
+                  setTextColor(Color.WHITE)
+                  setPadding(TvUi.dp(this@PlatformKatalogActivity, 16), TvUi.dp(this@PlatformKatalogActivity, 6), TvUi.dp(this@PlatformKatalogActivity, 16), TvUi.dp(this@PlatformKatalogActivity, 6))
+                  layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                      rightMargin = TvUi.dp(this@PlatformKatalogActivity, 8)
+                  }
+                  setOnClickListener { tikla() }
+              }
+
+              private fun filtreDegistir(yeni: String) {
+                  if (turFiltresi == yeni) return
+                  turFiltresi = yeni
+                  filtreRenkGuncelle()
+                  if (aktifArama.isNotEmpty() || providerId > 0) {
+                      yenidenYukle()
+                  }
+              }
+
+              private fun filtreRenkGuncelle() {
+                  btnHepsi.background = TvUi.butonArkaPlan(this, if (turFiltresi == "hepsi") "#1E88E5" else "#1E293B", "#29B6F6", "#FFFFFF")
+                  btnFilm.background = TvUi.butonArkaPlan(this, if (turFiltresi == "movie") "#1E88E5" else "#1E293B", "#29B6F6", "#FFFFFF")
+                  btnDizi.background = TvUi.butonArkaPlan(this, if (turFiltresi == "tv") "#1E88E5" else "#1E293B", "#29B6F6", "#FFFFFF")
+              }
+
+              private fun yenidenYukle() {
+                  mevcutSayfa = 1
+                  toplamSayfa = 1
+                  veriCek(sayfa = 1, ekle = false)
+              }
+
+              private fun veriCek(sayfa: Int, ekle: Boolean) {
+                  if (yukleniyor) return
+                  yukleniyor = true
+                  yuklemeBar.visibility = View.VISIBLE
+                  if (!ekle) durumYazi.visibility = View.GONE
+                  dahaFazlaBtn.isEnabled = false
+
+                  val aranan = aktifArama
+                  val filtre = turFiltresi
+
+                  havuz.execute {
+                      val sonuc = if (aranan.isNotEmpty() || providerId <= 0) {
+                          if (aranan.isEmpty()) Sonuc.Hata("Arama kelimesi yaz.")
+                          else TmdbClient.icerikAra(this@PlatformKatalogActivity, aranan, filtre, sayfa)
+                      } else {
+                          TmdbClient.platformIcerikGetir(this@PlatformKatalogActivity, providerId, platformAdi, filtre, sayfa)
+                      }
+
+                      anaThread.post {
+                          yukleniyor = false
+                          yuklemeBar.visibility = View.GONE
+                          dahaFazlaBtn.isEnabled = true
+                          if (isFinishing || isDestroyed) return@post
+
+                          when (sonuc) {
+                              is Sonuc.Basarili -> {
+                                  mevcutSayfa = sonuc.veri.sayfa
+                                  toplamSayfa = sonuc.veri.toplamSayfa
+                                  if (!ekle) veriler.clear()
+                                  val mevcutAnahtarlar = veriler.map { it.benzersizAnahtar() }.toHashSet()
+                                  for (o in sonuc.veri.ogeler) {
+                                      if (mevcutAnahtarlar.add(o.benzersizAnahtar())) {
+                                          veriler.add(o)
+                                      }
+                                  }
+                                  adapter.notifyDataSetChanged()
+                                  if (veriler.isEmpty()) {
+                                      durumYazi.text = "İçerik bulunamadı."
+                                      durumYazi.visibility = View.VISIBLE
+                                  } else {
+                                      durumYazi.visibility = View.GONE
+                                  }
+                                  dahaFazlaBtn.visibility = if (mevcutSayfa < toplamSayfa) View.VISIBLE else View.GONE
+                                  dahaFazlaBtn.text = "Daha Fazla Yükle (Sayfa $mevcutSayfa / $toplamSayfa)"
+                              }
+                              is Sonuc.Hata -> {
+                                  if (!ekle) {
+                                      veriler.clear()
+                                      adapter.notifyDataSetChanged()
+                                      durumYazi.text = sonuc.mesaj
+                                      durumYazi.visibility = View.VISIBLE
+                                      dahaFazlaBtn.visibility = View.GONE
+                                  } else {
+                                      Toast.makeText(this@PlatformKatalogActivity, sonuc.mesaj, Toast.LENGTH_SHORT).show()
+                                      dahaFazlaBtn.visibility = if (mevcutSayfa < toplamSayfa) View.VISIBLE else View.GONE
+                                  }
+                              }
+                          }
+                      }
+                  }
+              }
+
+              override fun onDestroy() {
+                  havuz.shutdownNow()
+                  anaThread.removeCallbacksAndMessages(null)
+                  super.onDestroy()
+              }
+
+              private inner class PosterAdapter(
+                  private val liste: List<MedyaOgesi>,
+                  sutun: Int,
+                  private val tikla: (MedyaOgesi) -> Unit
+              ) : RecyclerView.Adapter<PosterAdapter.VH>() {
+
+                  private val posterYukseklik: Int
+
+                  init {
+                      val ekranGen = resources.displayMetrics.widthPixels - TvUi.dp(this@PlatformKatalogActivity, 28)
+                      val kartGen = (ekranGen - TvUi.dp(this@PlatformKatalogActivity, 8) * sutun) / sutun
+                      posterYukseklik = (kartGen * 1.46).toInt().coerceAtLeast(TvUi.dp(this@PlatformKatalogActivity, 160))
+                  }
+
+                  inner class VH(
+                      val kart: LinearLayout,
+                      val poster: ImageView,
+                      val turBadge: TextView,
+                      val puanBadge: TextView,
+                      val baslik: TextView,
+                      val altYazi: TextView
+                  ) : RecyclerView.ViewHolder(kart)
+
+                  override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
+                      val ctx = parent.context
+                      val kart = LinearLayout(ctx).apply {
+                          orientation = LinearLayout.VERTICAL
+                          isClickable = true
+                          isFocusable = true
+                          descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
+                          setPadding(TvUi.dp(ctx, 4), TvUi.dp(ctx, 4), TvUi.dp(ctx, 4), TvUi.dp(ctx, 8))
+                          background = TvUi.butonArkaPlan(ctx, "#1A1E26", "#263242", "#29B6F6", 10)
+                          layoutParams = RecyclerView.LayoutParams(
+                              ViewGroup.LayoutParams.MATCH_PARENT,
+                              ViewGroup.LayoutParams.WRAP_CONTENT
+                          ).apply {
+                              setMargins(TvUi.dp(ctx, 4), TvUi.dp(ctx, 4), TvUi.dp(ctx, 4), TvUi.dp(ctx, 6))
+                          }
+                      }
+
+                      val kutu = FrameLayout(ctx).apply {
+                          layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, posterYukseklik)
+                          setBackgroundColor(Color.parseColor("#252B36"))
+                      }
+
+                      val poster = ImageView(ctx).apply {
+                          scaleType = ImageView.ScaleType.CENTER_CROP
+                          layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
+                      }
+
+                      val turBadge = TextView(ctx).apply {
+                          textSize = 10f
+                          setTextColor(Color.WHITE)
+                          setPadding(TvUi.dp(ctx, 6), TvUi.dp(ctx, 2), TvUi.dp(ctx, 6), TvUi.dp(ctx, 2))
+                          background = TvUi.kartArkaPlan(ctx, "#BB000000", "#55FFFFFF", 6)
+                          layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.START).apply {
+                              setMargins(TvUi.dp(ctx, 6), TvUi.dp(ctx, 6), 0, 0)
+                          }
+                      }
+
+                      val puanBadge = TextView(ctx).apply {
+                          textSize = 10f
+                          typeface = Typeface.DEFAULT_BOLD
+                          setTextColor(Color.parseColor("#FDE047"))
+                          setPadding(TvUi.dp(ctx, 6), TvUi.dp(ctx, 2), TvUi.dp(ctx, 6), TvUi.dp(ctx, 2))
+                          background = TvUi.kartArkaPlan(ctx, "#BB000000", "#55FDE047", 6)
+                          layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END).apply {
+                              setMargins(0, TvUi.dp(ctx, 6), TvUi.dp(ctx, 6), 0)
+                          }
+                      }
+
+                      kutu.addView(poster)
+                      kutu.addView(turBadge)
+                      kutu.addView(puanBadge)
+
+                      val baslik = TextView(ctx).apply {
+                          textSize = 13f
+                          typeface = Typeface.DEFAULT_BOLD
+                          setTextColor(Color.WHITE)
+                          maxLines = 2
+                          ellipsize = TextUtils.TruncateAt.END
+                          setPadding(TvUi.dp(ctx, 4), TvUi.dp(ctx, 6), TvUi.dp(ctx, 4), 0)
+                      }
+
+                      val altYazi = TextView(ctx).apply {
+                          textSize = 11f
+                          setTextColor(Color.parseColor("#94A3B8"))
+                          isSingleLine = true
+                          setPadding(TvUi.dp(ctx, 4), TvUi.dp(ctx, 2), TvUi.dp(ctx, 4), 0)
+                      }
+
+                      kart.addView(kutu)
+                      kart.addView(baslik)
+                      kart.addView(altYazi)
+                      return VH(kart, poster, turBadge, puanBadge, baslik, altYazi)
+                  }
+
+                  override fun onBindViewHolder(holder: VH, position: Int) {
+                      val oge = liste[position]
+                      holder.baslik.text = oge.baslik
+                      holder.turBadge.text = oge.turEtiketi()
+                      holder.puanBadge.text = if (oge.puan > 0.0) String.format(Locale.US, "★ %.1f", oge.puan) else "Yeni"
+                      holder.altYazi.text = oge.yil.ifBlank { "-" }
+                      ResimYukleyici.yukle(holder.poster, oge.posterUrl())
+                      holder.kart.setOnClickListener { tikla(oge) }
+                  }
+
+                  override fun getItemCount(): Int = liste.size
+              }
+          }
+          EOF
+
+          cat << 'EOF' > tvapp/app/src/main/java/com/yusuf/tvfilm/IcerikDetayActivity.kt
+          package com.yusuf.tvfilm
+
+          import android.content.ClipData
+          import android.content.ClipboardManager
+          import android.content.Context
+          import android.content.Intent
+          import android.graphics.Color
+          import android.graphics.Typeface
+          import android.os.Bundle
+          import android.view.Gravity
+          import android.view.ViewGroup
+          import android.widget.Button
+          import android.widget.ImageView
+          import android.widget.LinearLayout
+          import android.widget.ScrollView
+          import android.widget.TextView
+          import android.widget.Toast
+          import androidx.appcompat.app.AlertDialog
+          import androidx.appcompat.app.AppCompatActivity
+          import org.json.JSONObject
+          import java.util.Locale
+
+          class IcerikDetayActivity : AppCompatActivity() {
+
+              private lateinit var oge: MedyaOgesi
+              private lateinit var favBtn: Button
+
+              override fun onCreate(savedInstanceState: Bundle?) {
+                  super.onCreate(savedInstanceState)
+
+                  val ham = intent.getStringExtra("MEDYA_JSON")
+                  if (ham.isNullOrBlank()) {
+                      finish()
+                      return
+                  }
+                  oge = try {
+                      MedyaOgesi.fromJson(JSONObject(ham))
+                  } catch (_: Exception) {
+                      finish()
+                      return
+                  }
+
+                  val kaydirma = ScrollView(this).apply {
+                      isFillViewport = true
+                      setBackgroundColor(Color.parseColor("#101216"))
+                  }
+
+                  val anaKutu = LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                      setPadding(TvUi.dp(this@IcerikDetayActivity, 20), TvUi.dp(this@IcerikDetayActivity, 18), TvUi.dp(this@IcerikDetayActivity, 20), TvUi.dp(this@IcerikDetayActivity, 28))
+                  }
+
+                  val geriBtn = Button(this).apply {
+                      text = "← Geri"
+                      textSize = 14f
+                      isAllCaps = false
+                      isFocusable = true
+                      setTextColor(Color.WHITE)
+                      setPadding(TvUi.dp(this@IcerikDetayActivity, 16), TvUi.dp(this@IcerikDetayActivity, 8), TvUi.dp(this@IcerikDetayActivity, 16), TvUi.dp(this@IcerikDetayActivity, 8))
+                      background = TvUi.butonArkaPlan(this@IcerikDetayActivity, "#2D333B", "#455A64", "#FFFFFF")
+                      layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                          bottomMargin = TvUi.dp(this@IcerikDetayActivity, 16)
+                      }
+                      setOnClickListener { finish() }
+                  }
+
+                  val ustBolum = LinearLayout(this).apply {
+                      orientation = LinearLayout.HORIZONTAL
+                      gravity = Gravity.TOP
+                      layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                          bottomMargin = TvUi.dp(this@IcerikDetayActivity, 18)
+                      }
+                  }
+
+                  val poster = ImageView(this).apply {
+                      scaleType = ImageView.ScaleType.CENTER_CROP
+                      background = TvUi.kartArkaPlan(this@IcerikDetayActivity, "#1E293B", "#334155", 10)
+                      layoutParams = LinearLayout.LayoutParams(TvUi.dp(this@IcerikDetayActivity, 128), TvUi.dp(this@IcerikDetayActivity, 192)).apply {
+                          rightMargin = TvUi.dp(this@IcerikDetayActivity, 16)
+                      }
+                  }
+                  ResimYukleyici.yukle(poster, oge.posterUrl())
+
+                  val bilgiSutun = LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                      layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                  }
+
+                  bilgiSutun.addView(TextView(this).apply {
+                      text = oge.baslik
+                      textSize = 22f
+                      typeface = Typeface.DEFAULT_BOLD
+                      setTextColor(Color.WHITE)
+                      setPadding(0, 0, 0, TvUi.dp(this@IcerikDetayActivity, 6))
+                  })
+
+                  if (oge.orijinalBaslik.isNotBlank() && !oge.orijinalBaslik.equals(oge.baslik, ignoreCase = true)) {
+                      bilgiSutun.addView(TextView(this).apply {
+                          text = oge.orijinalBaslik
+                          textSize = 13f
+                          setTextColor(Color.parseColor("#94A3B8"))
+                          setPadding(0, 0, 0, TvUi.dp(this@IcerikDetayActivity, 6))
+                      })
+                  }
+
+                  val metaParcalari = mutableListOf(oge.turEtiketi())
+                  if (oge.yil.isNotBlank()) metaParcalari.add(oge.yil)
+                  if (oge.puan > 0.0) metaParcalari.add(String.format(Locale.US, "★ %.1f", oge.puan))
+                  if (oge.platformAdi.isNotBlank()) metaParcalari.add(oge.platformAdi)
+
+                  bilgiSutun.addView(TextView(this).apply {
+                      text = metaParcalari.joinToString("  •  ")
+                      textSize = 14f
+                      setTextColor(Color.parseColor("#7DD3FC"))
+                      setPadding(0, 0, 0, TvUi.dp(this@IcerikDetayActivity, 10))
+                  })
+
+                  bilgiSutun.addView(TextView(this).apply {
+                      text = oge.ozet.ifBlank { "Türkçe özet bilgisi bulunmuyor." }
+                      textSize = 14f
+                      setTextColor(Color.parseColor("#CBD5E1"))
+                  })
+
+                  ustBolum.addView(poster)
+                  ustBolum.addView(bilgiSutun)
+
+                  val otoAcBtn = Button(this).apply {
+                      text = "▶  Otomatik Site Seçip Aç"
+                      textSize = 15f
+                      isAllCaps = false
+                      isFocusable = true
+                      setTextColor(Color.WHITE)
+                      setPadding(TvUi.dp(this@IcerikDetayActivity, 18), TvUi.dp(this@IcerikDetayActivity, 13), TvUi.dp(this@IcerikDetayActivity, 18), TvUi.dp(this@IcerikDetayActivity, 13))
+                      background = TvUi.butonArkaPlan(this@IcerikDetayActivity, "#1E88E5", "#29B6F6", "#FFFFFF", 10)
+                      layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                          bottomMargin = TvUi.dp(this@IcerikDetayActivity, 10)
+                      }
+                      setOnClickListener { otomatikAc() }
+                  }
+
+                  val siteSecBtn = Button(this).apply {
+                      text = "Siteden Kendin Seç..."
+                      textSize = 14f
+                      isAllCaps = false
+                      isFocusable = true
+                      setTextColor(Color.WHITE)
+                      setPadding(TvUi.dp(this@IcerikDetayActivity, 18), TvUi.dp(this@IcerikDetayActivity, 12), TvUi.dp(this@IcerikDetayActivity, 18), TvUi.dp(this@IcerikDetayActivity, 12))
+                      background = TvUi.butonArkaPlan(this@IcerikDetayActivity, "#1E293B", "#334155", "#FFFFFF", 10)
+                      layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                          bottomMargin = TvUi.dp(this@IcerikDetayActivity, 10)
+                      }
+                      setOnClickListener { siteSecPenceresi() }
+                  }
+
+                  val altButonlar = LinearLayout(this).apply {
+                      orientation = LinearLayout.HORIZONTAL
+                      layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                  }
+
+                  favBtn = Button(this).apply {
+                      textSize = 14f
+                      isAllCaps = false
+                      isFocusable = true
+                      setTextColor(Color.WHITE)
+                      setPadding(TvUi.dp(this@IcerikDetayActivity, 14), TvUi.dp(this@IcerikDetayActivity, 10), TvUi.dp(this@IcerikDetayActivity, 14), TvUi.dp(this@IcerikDetayActivity, 10))
+                      layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                          rightMargin = TvUi.dp(this@IcerikDetayActivity, 8)
+                      }
+                      setOnClickListener {
+                          val eklendi = GecmisDeposu.favoriDegistir(this@IcerikDetayActivity, oge)
+                          favDurumGuncelle()
+                          Toast.makeText(
+                              this@IcerikDetayActivity,
+                              if (eklendi) "Favorilere eklendi." else "Favorilerden çıkarıldı.",
+                              Toast.LENGTH_SHORT
+                          ).show()
+                      }
+                  }
+
+                  val kopyalaBtn = Button(this).apply {
+                      text = "Adı Kopyala"
+                      textSize = 14f
+                      isAllCaps = false
+                      isFocusable = true
+                      setTextColor(Color.WHITE)
+                      setPadding(TvUi.dp(this@IcerikDetayActivity, 14), TvUi.dp(this@IcerikDetayActivity, 10), TvUi.dp(this@IcerikDetayActivity, 14), TvUi.dp(this@IcerikDetayActivity, 10))
+                      background = TvUi.butonArkaPlan(this@IcerikDetayActivity, "#2D333B", "#475569", "#FFFFFF", 10)
+                      layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                      setOnClickListener {
+                          panoyaKopyala(oge.baslik)
+                          Toast.makeText(this@IcerikDetayActivity, "Kopyalandı: ${oge.baslik}", Toast.LENGTH_SHORT).show()
+                      }
+                  }
+
+                  altButonlar.addView(favBtn)
+                  altButonlar.addView(kopyalaBtn)
+
+                  anaKutu.addView(geriBtn)
+                  anaKutu.addView(ustBolum)
+                  anaKutu.addView(otoAcBtn)
+                  anaKutu.addView(siteSecBtn)
+                  anaKutu.addView(altButonlar)
+                  kaydirma.addView(anaKutu)
+                  setContentView(kaydirma)
+
+                  favDurumGuncelle()
+                  otoAcBtn.requestFocus()
+              }
+
+              private fun favDurumGuncelle() {
+                  val fav = GecmisDeposu.favoriMi(this, oge)
+                  favBtn.text = if (fav) "★ Favorilerde" else "☆ Favorilere Ekle"
+                  favBtn.background = TvUi.butonArkaPlan(this, if (fav) "#B45309" else "#2D333B", "#D97706", "#FFFFFF", 10)
+              }
+
+              private fun otomatikAc() {
+                  val siteler = SiteDeposu.listeyiGetir(this)
+                  if (siteler.isEmpty()) {
+                      siteYokUyarisi()
+                      return
+                  }
+                  val secilen = SiteDeposu.enUygunSiteSec(siteler) ?: return
+                  sitedeAc(secilen)
+              }
+
+              private fun siteSecPenceresi() {
+                  val siteler = SiteDeposu.listeyiGetir(this)
+                  if (siteler.isEmpty()) {
+                      siteYokUyarisi()
+                      return
+                  }
+                  val etiketler = siteler.map { s ->
+                      if (s.aramaSablonu.contains("{query}")) {
+                          "${s.ad}  •  Direkt Arama"
+                      } else {
+                          "${s.ad}  •  Oto Arama Dene"
+                      }
+                  }.toTypedArray()
+
+                  AlertDialog.Builder(this)
+                      .setTitle("Hangi sitede açılsın?")
+                      .setItems(etiketler) { _, secim ->
+                          sitedeAc(siteler[secim])
+                      }
+                      .setNegativeButton("İptal", null)
+                      .show()
+              }
+
+              private fun sitedeAc(site: SiteKaydi) {
+                  panoyaKopyala(oge.baslik)
+                  GecmisDeposu.sonIzlenenEkle(this, oge)
+                  val direktAramaUrl = SiteDeposu.aramaUrlOlustur(site, oge.baslik)
+                  val acilacakUrl = direktAramaUrl ?: site.url
+                  val otoDoldur = direktAramaUrl == null && AyarDeposu.otoDoldurGetir(this)
+
+                  val intent = Intent(this, OynaticiWebActivity::class.java).apply {
+                      putExtra("VIDEO_URL", acilacakUrl)
+                      putExtra("SEARCH_QUERY", oge.baslik)
+                      putExtra("SITE_AD", site.ad)
+                      putExtra("SITE_ID", site.id)
+                      putExtra("AUTO_FILL", otoDoldur)
+                  }
+                  Toast.makeText(
+                      this,
+                      if (direktAramaUrl != null) "${site.ad} araması açılıyor..."
+                      else "\"${oge.baslik}\" kopyalandı • ${site.ad} açılıyor...",
+                      Toast.LENGTH_SHORT
+                  ).show()
+                  startActivity(intent)
+              }
+
+              private fun siteYokUyarisi() {
+                  AlertDialog.Builder(this)
+                      .setTitle("Kayıtlı site yok")
+                      .setMessage("Önce Ayarlar > Filmlerin Alınacağı Siteler bölümünden en az bir site ekle.")
+                      .setPositiveButton("Site Ekle") { _, _ ->
+                          startActivity(Intent(this, SiteAyarlariActivity::class.java))
+                      }
+                      .setNegativeButton("İptal", null)
+                      .show()
+              }
+
+              private fun panoyaKopyala(metin: String) {
+                  val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                  cm.setPrimaryClip(ClipData.newPlainText("film_adi", metin))
+              }
+          }
+          EOF
+
+          cat << 'EOF' > tvapp/app/src/main/java/com/yusuf/tvfilm/OynaticiWebActivity.kt
+          package com.yusuf.tvfilm
+
+          import android.annotation.SuppressLint
+          import android.content.ActivityNotFoundException
+          import android.content.ClipData
+          import android.content.ClipboardManager
+          import android.content.Context
+          import android.graphics.Color
+          import android.graphics.Typeface
+          import android.net.Uri
+          import android.os.Build
+          import android.os.Bundle
+          import android.os.Handler
+          import android.os.Looper
+          import android.os.SystemClock
+          import android.text.TextUtils
+          import android.view.Gravity
+          import android.view.View
+          import android.view.ViewGroup
+          import android.view.WindowManager
+          import android.webkit.CookieManager
+          import android.webkit.JavascriptInterface
+          import android.webkit.WebChromeClient
+          import android.webkit.WebResourceError
+          import android.webkit.WebResourceRequest
+          import android.webkit.WebSettings
+          import android.webkit.WebView
+          import android.webkit.WebViewClient
+          import android.widget.Button
+          import android.widget.FrameLayout
+          import android.widget.LinearLayout
+          import android.widget.ProgressBar
+          import android.widget.TextView
+          import android.widget.Toast
+          import androidx.activity.OnBackPressedCallback
+          import androidx.activity.result.contract.ActivityResultContracts
+          import androidx.appcompat.app.AlertDialog
+          import androidx.appcompat.app.AppCompatActivity
+          import org.json.JSONObject
+          import java.io.BufferedReader
+          import java.io.InputStreamReader
+          import java.util.Locale
+          import java.util.concurrent.Executors
+
+          class OynaticiWebActivity : AppCompatActivity() {
+
+              private var webView: WebView? = null
+              private lateinit var tamEkranKapsayici: FrameLayout
+              private lateinit var yuklemeCubugu: ProgressBar
+              private lateinit var ustAracCubugu: LinearLayout
+              private lateinit var gizliMenuBtn: Button
+              private lateinit var altyaziBtn: Button
+              private lateinit var altyaziYazi: TextView
+              private lateinit var srtKontrolBar: LinearLayout
+              private lateinit var srtOynatBtn: Button
+              private lateinit var srtBilgiYazi: TextView
+
+              private var tamEkranView: View? = null
+              private var tamEkranCallback: WebChromeClient.CustomViewCallback? = null
+
+              private var aramaSorgusu = ""
+              private var aktifSiteId = ""
+              private var otomatikDoldur = false
+              private var sonDoldurulanUrl = ""
+
+              @Volatile
+              private var otoAltyaziAcik = false
+
+              @Volatile
+              private var sonGelenHam = ""
+
+              @Volatile
+              private var sonSrtIndex = -1
+
+              private val ceviriHavuzu = Executors.newSingleThreadExecutor()
+              private val anaThread = Handler(Looper.getMainLooper())
+
+              private var srtListesi: List<SrtOgesi> = emptyList()
+              private var srtOynuyor = false
+              private var srtBaslangicMs = 0L
+              private var srtDuraklatilanMs = 0L
+              private var srtKaymaMs = 0L
+
+              private val srtZamanlayici = object : Runnable {
+                  override fun run() {
+                      if (srtListesi.isNotEmpty() && !isFinishing && !isDestroyed) {
+                          srtGuncelle()
+                          anaThread.postDelayed(this, 250L)
+                      }
+                  }
+              }
+
+              private val srtSecici = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+                  if (uri != null) {
+                      srtDosyasiYukle(uri)
+                  }
+              }
+
+              @SuppressLint("SetJavaScriptEnabled", "AddJavascriptInterface")
+              override fun onCreate(savedInstanceState: Bundle?) {
+                  super.onCreate(savedInstanceState)
+
+                  window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+
+                  aramaSorgusu = intent.getStringExtra("SEARCH_QUERY").orEmpty().trim()
+                  aktifSiteId = intent.getStringExtra("SITE_ID").orEmpty()
+                  otomatikDoldur = intent.getBooleanExtra("AUTO_FILL", false)
+
+                  val anaKapsayici = FrameLayout(this).apply {
+                      setBackgroundColor(Color.BLACK)
+                  }
+
+                  val tamBoyut = FrameLayout.LayoutParams(
+                      FrameLayout.LayoutParams.MATCH_PARENT,
+                      FrameLayout.LayoutParams.MATCH_PARENT
+                  )
+
+                  val wv = WebView(this)
+                  webView = wv
+
+                  yuklemeCubugu = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+                      max = 100
+                      progress = 0
+                      visibility = View.VISIBLE
+                  }
+
+                  tamEkranKapsayici = FrameLayout(this).apply {
+                      visibility = View.GONE
+                      setBackgroundColor(Color.BLACK)
+                  }
+
+                  ustAracCubugu = aracCubuguOlustur()
+
+                  gizliMenuBtn = Button(this).apply {
+                      text = "Menü"
+                      textSize = 11f
+                      isAllCaps = false
+                      isFocusable = true
+                      visibility = View.GONE
+                      setTextColor(Color.WHITE)
+                      setPadding(TvUi.dp(this@OynaticiWebActivity, 10), TvUi.dp(this@OynaticiWebActivity, 4), TvUi.dp(this@OynaticiWebActivity, 10), TvUi.dp(this@OynaticiWebActivity, 4))
+                      background = TvUi.butonArkaPlan(this@OynaticiWebActivity, "#88111827", "#CC1E88E5", "#FFFFFF", 8)
+                      layoutParams = FrameLayout.LayoutParams(
+                          ViewGroup.LayoutParams.WRAP_CONTENT,
+                          ViewGroup.LayoutParams.WRAP_CONTENT,
+                          Gravity.TOP or Gravity.END
+                      ).apply {
+                          setMargins(0, TvUi.dp(this@OynaticiWebActivity, 8), TvUi.dp(this@OynaticiWebActivity, 8), 0)
+                      }
+                      setOnClickListener {
+                          ustAracCubugu.visibility = View.VISIBLE
+                          visibility = View.GONE
+                      }
+                  }
+
+                  srtKontrolBar = srtBarOlustur()
+
+                  altyaziYazi = TextView(this).apply {
+                      textSize = AyarDeposu.altyaziBoyutGetir(this@OynaticiWebActivity)
+                      typeface = Typeface.DEFAULT_BOLD
+                      setTextColor(Color.WHITE)
+                      gravity = Gravity.CENTER
+                      visibility = View.GONE
+                      setPadding(TvUi.dp(this@OynaticiWebActivity, 14), TvUi.dp(this@OynaticiWebActivity, 7), TvUi.dp(this@OynaticiWebActivity, 14), TvUi.dp(this@OynaticiWebActivity, 7))
+                      background = TvUi.kartArkaPlan(this@OynaticiWebActivity, "#B8000000", "#33FFFFFF", 8)
+                      layoutParams = FrameLayout.LayoutParams(
+                          ViewGroup.LayoutParams.WRAP_CONTENT,
+                          ViewGroup.LayoutParams.WRAP_CONTENT,
+                          Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+                      ).apply {
+                          setMargins(TvUi.dp(this@OynaticiWebActivity, 20), 0, TvUi.dp(this@OynaticiWebActivity, 20), TvUi.dp(this@OynaticiWebActivity, 44))
+                      }
+                  }
+
+                  anaKapsayici.addView(wv, tamBoyut)
+                  anaKapsayici.addView(yuklemeCubugu, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, TvUi.dp(this, 3), Gravity.TOP))
+                  anaKapsayici.addView(tamEkranKapsayici, tamBoyut)
+                  anaKapsayici.addView(altyaziYazi)
+                  anaKapsayici.addView(srtKontrolBar)
+                  anaKapsayici.addView(ustAracCubugu, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP))
+                  anaKapsayici.addView(gizliMenuBtn)
+                  setContentView(anaKapsayici)
+
+                  wv.settings.apply {
+                      javaScriptEnabled = true
+                      domStorageEnabled = true
+                      databaseEnabled = true
+                      cacheMode = WebSettings.LOAD_DEFAULT
+                      mediaPlaybackRequiresUserGesture = false
+                      useWideViewPort = true
+                      loadWithOverviewMode = true
+                      setSupportMultipleWindows(false)
+                      javaScriptCanOpenWindowsAutomatically = false
+                      mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+                  }
+
+                  val cm = CookieManager.getInstance()
+                  cm.setAcceptCookie(true)
+                  cm.setAcceptThirdPartyCookies(wv, true)
+
+                  wv.addJavascriptInterface(SahinBridge(), "SahinBridge")
+
+                  wv.webViewClient = object : WebViewClient() {
+                      override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
+                          val sema = request?.url?.scheme?.lowercase().orEmpty()
+                          return sema != "http" && sema != "https"
+                      }
+
+                      @Deprecated("Deprecated in Java")
+                      override fun shouldOverrideUrlLoading(view: WebView?, url: String?): Boolean {
+                          val u = url?.lowercase().orEmpty()
+                          return !u.startsWith("http://") && !u.startsWith("https://")
+                      }
+
+                      override fun onPageFinished(view: WebView?, url: String?) {
+                          super.onPageFinished(view, url)
+                          if (otoAltyaziAcik) {
+                              altyaziDinleyiciEnjekteEt()
+                          }
+                          if (otomatikDoldur && aramaSorgusu.isNotEmpty() && url != null && url != sonDoldurulanUrl) {
+                              sonDoldurulanUrl = url
+                              anaThread.postDelayed({
+                                  if (!isFinishing && !isDestroyed) {
+                                      aramaKutusunuDoldur(aramaSorgusu)
+                                  }
+                              }, 650L)
+                          }
+                      }
+
+                      override fun onReceivedError(view: WebView?, request: WebResourceRequest?, error: WebResourceError?) {
+                          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                              super.onReceivedError(view, request, error)
+                          }
+                          if (request?.isForMainFrame == true) {
+                              Toast.makeText(this@OynaticiWebActivity, "Sayfa yüklenemedi. Adresi ve interneti kontrol et.", Toast.LENGTH_SHORT).show()
+                          }
+                      }
+                  }
+
+                  wv.webChromeClient = object : WebChromeClient() {
+                      override fun onProgressChanged(view: WebView?, newProgress: Int) {
+                          yuklemeCubugu.progress = newProgress
+                          yuklemeCubugu.visibility = if (newProgress >= 100 || tamEkranView != null) View.GONE else View.VISIBLE
+                      }
+
+                      override fun onShowCustomView(view: View?, callback: CustomViewCallback?) {
+                          if (view == null) return
+                          if (tamEkranView != null) {
+                              callback?.onCustomViewHidden()
+                              return
+                          }
+                          tamEkranView = view
+                          tamEkranCallback = callback
+                          wv.visibility = View.GONE
+                          yuklemeCubugu.visibility = View.GONE
+                          ustAracCubugu.visibility = View.GONE
+                          gizliMenuBtn.visibility = View.VISIBLE
+                          tamEkranKapsayici.addView(view, tamBoyut)
+                          tamEkranKapsayici.visibility = View.VISIBLE
+                          sistemCubuklariniGizle(true)
+                      }
+
+                      override fun onHideCustomView() {
+                          tamEkranKapat()
+                      }
+                  }
+
+                  onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+                      override fun handleOnBackPressed() {
+                          when {
+                              tamEkranView != null -> tamEkranKapat()
+                              webView?.canGoBack() == true -> webView?.goBack()
+                              else -> finish()
+                          }
+                      }
+                  })
+
+                  val hedefUrl = intent.getStringExtra("VIDEO_URL").orEmpty()
+                  if (hedefUrl.startsWith("http://") || hedefUrl.startsWith("https://")) {
+                      wv.requestFocus()
+                      wv.loadUrl(hedefUrl)
+                  } else {
+                      finish()
+                  }
+              }
+
+              private fun aracCubuguOlustur(): LinearLayout {
+                  val bar = LinearLayout(this).apply {
+                      orientation = LinearLayout.HORIZONTAL
+                      gravity = Gravity.CENTER_VERTICAL
+                      setBackgroundColor(Color.parseColor("#CC0F172A"))
+                      setPadding(TvUi.dp(this@OynaticiWebActivity, 6), TvUi.dp(this@OynaticiWebActivity, 6), TvUi.dp(this@OynaticiWebActivity, 6), TvUi.dp(this@OynaticiWebActivity, 6))
+                  }
+
+                  bar.addView(miniButon("←", "#334155") {
+                      when {
+                          tamEkranView != null -> tamEkranKapat()
+                          webView?.canGoBack() == true -> webView?.goBack()
+                          else -> finish()
+                      }
+                  })
+
+                  bar.addView(miniButon("Site", "#1E293B") { siteDegistirPenceresi() })
+
+                  if (aramaSorgusu.isNotEmpty()) {
+                      bar.addView(miniButon("Doldur", "#0369A1") {
+                          panoyaKopyala(aramaSorgusu)
+                          aramaKutusunuDoldur(aramaSorgusu)
+                          Toast.makeText(this, "Kopyalandı & arama kutusu denendi.", Toast.LENGTH_SHORT).show()
+                      })
+                  }
+
+                  altyaziBtn = miniButon("TR Altyazı", "#334155") {
+                      otoAltyaziAcik = !otoAltyaziAcik
+                      if (otoAltyaziAcik) {
+                          sonGelenHam = ""
+                          altyaziBtn.text = "TR: Açık"
+                          altyaziBtn.background = TvUi.butonArkaPlan(this, "#15803D", "#22C55E", "#FFFFFF", 6)
+                          altyaziDinleyiciEnjekteEt()
+                          Toast.makeText(
+                              this,
+                              "Otomatik TR altyazı açık. Dış oynatıcıda (iframe) okunamazsa '⋮' menüsünden .srt/.vtt seçebilirsin.",
+                              Toast.LENGTH_LONG
+                          ).show()
+                      } else {
+                          altyaziBtn.text = "TR Altyazı"
+                          altyaziBtn.background = TvUi.butonArkaPlan(this, "#334155", "#475569", "#FFFFFF", 6)
+                          sonGelenHam = ""
+                          if (srtListesi.isEmpty()) altyaziYazi.visibility = View.GONE
+                          webView?.evaluateJavascript("window.__sahinSubActive = false; window.__sahinSubLast = '';", null)
+                      }
+                  }
+                  bar.addView(altyaziBtn)
+
+                  bar.addView(miniButon("⋮", "#334155") { altyaziMenusuGoster() })
+
+                  bar.addView(View(this).apply {
+                      layoutParams = LinearLayout.LayoutParams(0, 1, 1f)
+                  })
+
+                  bar.addView(miniButon("Gizle", "#1E293B") {
+                      ustAracCubugu.visibility = View.GONE
+                      gizliMenuBtn.visibility = View.VISIBLE
+                  })
+
+                  return bar
+              }
+
+              private fun srtBarOlustur(): LinearLayout {
+                  val bar = LinearLayout(this).apply {
+                      orientation = LinearLayout.HORIZONTAL
+                      gravity = Gravity.CENTER_VERTICAL
+                      visibility = View.GONE
+                      setBackgroundColor(Color.parseColor("#CC0F172A"))
+                      setPadding(TvUi.dp(this@OynaticiWebActivity, 8), TvUi.dp(this@OynaticiWebActivity, 5), TvUi.dp(this@OynaticiWebActivity, 8), TvUi.dp(this@OynaticiWebActivity, 5))
+                      layoutParams = FrameLayout.LayoutParams(
+                          ViewGroup.LayoutParams.MATCH_PARENT,
+                          ViewGroup.LayoutParams.WRAP_CONTENT,
+                          Gravity.BOTTOM
+                      )
+                  }
+
+                  srtOynatBtn = miniButon("▶", "#15803D") {
+                      if (srtOynuyor) {
+                          srtDuraklatilanMs = SystemClock.elapsedRealtime() - srtBaslangicMs
+                          srtOynuyor = false
+                          srtOynatBtn.text = "▶"
+                      } else {
+                          srtBaslangicMs = SystemClock.elapsedRealtime() - srtDuraklatilanMs
+                          srtOynuyor = true
+                          srtOynatBtn.text = "⏸"
+                      }
+                  }
+                  bar.addView(srtOynatBtn)
+                  bar.addView(miniButon("-10s", "#334155") { srtKaymaMs -= 10000L; srtBilgiGuncelle() })
+                  bar.addView(miniButon("-0.5s", "#334155") { srtKaymaMs -= 500L; srtBilgiGuncelle() })
+                  bar.addView(miniButon("+0.5s", "#334155") { srtKaymaMs += 500L; srtBilgiGuncelle() })
+                  bar.addView(miniButon("+10s", "#334155") { srtKaymaMs += 10000L; srtBilgiGuncelle() })
+
+                  srtBilgiYazi = TextView(this).apply {
+                      textSize = 11f
+                      setTextColor(Color.parseColor("#CBD5E1"))
+                      isSingleLine = true
+                      ellipsize = TextUtils.TruncateAt.END
+                      layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                          leftMargin = TvUi.dp(this@OynaticiWebActivity, 6)
+                      }
+                  }
+                  bar.addView(srtBilgiYazi)
+
+                  bar.addView(miniButon("X", "#991B1B") {
+                      srtListesi = emptyList()
+                      srtOynuyor = false
+                      sonSrtIndex = -1
+                      srtKontrolBar.visibility = View.GONE
+                      if (!otoAltyaziAcik) altyaziYazi.visibility = View.GONE
+                      anaThread.removeCallbacks(srtZamanlayici)
+                  })
+
+                  return bar
+              }
+
+              private fun miniButon(yazi: String, renkHex: String, tikla: () -> Unit): Button = Button(this).apply {
+                  text = yazi
+                  textSize = 11f
+                  isAllCaps = false
+                  isFocusable = true
+                  minimumWidth = 0
+                  minWidth = 0
+                  setTextColor(Color.WHITE)
+                  setPadding(TvUi.dp(this@OynaticiWebActivity, 9), TvUi.dp(this@OynaticiWebActivity, 5), TvUi.dp(this@OynaticiWebActivity, 9), TvUi.dp(this@OynaticiWebActivity, 5))
+                  background = TvUi.butonArkaPlan(this@OynaticiWebActivity, renkHex, "#1E88E5", "#FFFFFF", 6)
+                  layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                      rightMargin = TvUi.dp(this@OynaticiWebActivity, 5)
+                  }
+                  setOnClickListener { tikla() }
+              }
+
+              private fun siteDegistirPenceresi() {
+                  val siteler = SiteDeposu.listeyiGetir(this)
+                  if (siteler.isEmpty()) {
+                      Toast.makeText(this, "Kayıtlı site bulunamadı.", Toast.LENGTH_SHORT).show()
+                      return
+                  }
+                  val adlar = siteler.map { s ->
+                      val isaret = if (s.id == aktifSiteId) " (Açık)" else ""
+                      "${s.ad}$isaret"
+                  }.toTypedArray()
+
+                  AlertDialog.Builder(this)
+                      .setTitle("Site Değiştir")
+                      .setItems(adlar) { _, i ->
+                          val secilen = siteler[i]
+                          aktifSiteId = secilen.id
+                          sonDoldurulanUrl = ""
+                          if (aramaSorgusu.isNotEmpty()) {
+                              panoyaKopyala(aramaSorgusu)
+                              val aramaUrl = SiteDeposu.aramaUrlOlustur(secilen, aramaSorgusu)
+                              otomatikDoldur = aramaUrl == null && AyarDeposu.otoDoldurGetir(this)
+                              webView?.loadUrl(aramaUrl ?: secilen.url)
+                          } else {
+                              webView?.loadUrl(secilen.url)
+                          }
+                      }
+                      .setNegativeButton("Kapat", null)
+                      .show()
+              }
+
+              private fun altyaziMenusuGoster() {
+                  val secenekler = arrayOf(
+                      ".srt / .vtt Altyazı Dosyası Seç (TR Çeviri)",
+                      "Yazı Boyutu: Küçük (15)",
+                      "Yazı Boyutu: Orta (19)",
+                      "Yazı Boyutu: Büyük (24)",
+                      "Altyazı Çeviri Önbelleğini Temizle"
+                  )
+                  AlertDialog.Builder(this)
+                      .setTitle("Altyazı Seçenekleri")
+                      .setItems(secenekler) { _, i ->
+                          when (i) {
+                              0 -> {
+                                  try {
+                                      srtSecici.launch(arrayOf("*/*"))
+                                  } catch (_: ActivityNotFoundException) {
+                                      Toast.makeText(this, "Bu cihazda dosya seçici uygulaması bulunamadı.", Toast.LENGTH_LONG).show()
+                                  }
+                              }
+                              1 -> yaziBoyutAyarla(15f)
+                              2 -> yaziBoyutAyarla(19f)
+                              3 -> yaziBoyutAyarla(24f)
+                              4 -> {
+                                  CeviriYardimcisi.onbellekTemizle()
+                                  Toast.makeText(this, "Altyazı önbelleği temizlendi.", Toast.LENGTH_SHORT).show()
+                              }
+                          }
+                      }
+                      .setNegativeButton("İptal", null)
+                      .show()
+              }
+
+              private fun yaziBoyutAyarla(sp: Float) {
+                  AyarDeposu.altyaziBoyutKaydet(this, sp)
+                  altyaziYazi.textSize = sp
+              }
+
+              private fun srtDosyasiYukle(uri: Uri) {
+                  ceviriHavuzu.execute {
+                      val icerik = try {
+                          contentResolver.openInputStream(uri)?.use { stream ->
+                              BufferedReader(InputStreamReader(stream, Charsets.UTF_8)).readText()
+                          }.orEmpty()
+                      } catch (_: Exception) {
+                          ""
+                      }
+                      val ogeler = CeviriYardimcisi.srtVeyaVttCoz(icerik)
+                      anaThread.post {
+                          if (isFinishing || isDestroyed) return@post
+                          if (ogeler.isEmpty()) {
+                              Toast.makeText(this, "Geçerli .srt veya .vtt altyazı okunamadı.", Toast.LENGTH_SHORT).show()
+                              return@post
+                          }
+                          srtListesi = ogeler
+                          sonSrtIndex = -1
+                          srtKaymaMs = 0L
+                          srtDuraklatilanMs = 0L
+                          srtBaslangicMs = SystemClock.elapsedRealtime()
+                          srtOynuyor = true
+                          srtOynatBtn.text = "⏸"
+                          srtKontrolBar.visibility = View.VISIBLE
+                          srtBilgiGuncelle()
+                          anaThread.removeCallbacks(srtZamanlayici)
+                          anaThread.post(srtZamanlayici)
+                          Toast.makeText(this, "${ogeler.size} satır altyazı yüklendi (otomatik TR).", Toast.LENGTH_SHORT).show()
+                      }
+                  }
+              }
+
+              private fun srtBilgiGuncelle() {
+                  val sn = srtKaymaMs / 1000.0
+                  srtBilgiYazi.text = String.format(Locale.US, "Kayma: %+.1fs", sn)
+              }
+
+              private fun srtGuncelle() {
+                  val gecen = (if (srtOynuyor) SystemClock.elapsedRealtime() - srtBaslangicMs else srtDuraklatilanMs) + srtKaymaMs
+                  val idx = srtListesi.indexOfFirst { gecen in it.basMs..it.bitMs }
+                  if (idx < 0) {
+                      if (!otoAltyaziAcik) altyaziYazi.visibility = View.GONE
+                      sonSrtIndex = -1
+                      return
+                  }
+                  if (idx == sonSrtIndex) return
+                  sonSrtIndex = idx
+                  val hedef = srtListesi[idx]
+                  ceviriHavuzu.execute {
+                      if (sonSrtIndex != idx) return@execute
+                      val ceviri = CeviriYardimcisi.cevir(this@OynaticiWebActivity, hedef.metin)
+                      anaThread.post {
+                          if (isFinishing || isDestroyed) return@post
+                          if (sonSrtIndex == idx) {
+                              altyaziYazi.text = ceviri
+                              altyaziYazi.visibility = View.VISIBLE
+                          }
+                      }
+                      if (sonSrtIndex == idx && idx + 1 < srtListesi.size) {
+                          CeviriYardimcisi.cevir(this@OynaticiWebActivity, srtListesi[idx + 1].metin)
+                      }
+                  }
+              }
+
+              private fun aramaKutusunuDoldur(sorgu: String) {
+                  val guvenli = JSONObject.quote(sorgu)
+                  val js = """
+                      (function() {
+                        try {
+                          var q = $guvenli;
+                          var seciciler = [
+                            'input[type="search"]',
+                            'input[name="s"]',
+                            'input[name="q"]',
+                            'input[name*="search" i]',
+                            'input[name*="ara" i]',
+                            'input[placeholder*="ara" i]',
+                            'input[placeholder*="search" i]',
+                            'input[id*="search" i]',
+                            'input[class*="search" i]'
+                          ];
+                          var el = null;
+                          for (var i = 0; i < seciciler.length; i++) {
+                            var adaylar = document.querySelectorAll(seciciler[i]);
+                            for (var j = 0; j < adaylar.length; j++) {
+                              var r = adaylar[j].getBoundingClientRect();
+                              if (r.width > 30 && r.height > 10) { el = adaylar[j]; break; }
+                            }
+                            if (el) break;
+                          }
+                          if (!el) return;
+                          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                          el.focus();
+                          var desc = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value');
+                          if (desc && desc.set) { desc.set.call(el, q); } else { el.value = q; }
+                          el.dispatchEvent(new Event('input', { bubbles: true }));
+                          el.dispatchEvent(new Event('change', { bubbles: true }));
+                        } catch (e) {}
+                      })();
+                  """.trimIndent()
+                  webView?.evaluateJavascript(js, null)
+              }
+
+              private fun altyaziDinleyiciEnjekteEt() {
+                  val js = """
+                      (function() {
+                        window.__sahinSubActive = true;
+                        window.__sahinSubLast = '';
+                        if (window.__sahinSubInit) return;
+                        window.__sahinSubInit = true;
+                        function gonder(t) {
+                          if (!window.__sahinSubActive) return;
+                          var temiz = (t || '').replace(/\s+/g, ' ').trim();
+                          if (temiz === window.__sahinSubLast) return;
+                          window.__sahinSubLast = temiz;
+                          try { window.SahinBridge.altyaziMetniGeldi(temiz); } catch (e) {}
+                        }
+                        function docKontrol(d) {
+                          try {
+                            var vids = d.querySelectorAll('video');
+                            for (var i = 0; i < vids.length; i++) {
+                              var ts = vids[i].textTracks;
+                              if (!ts) continue;
+                              for (var j = 0; j < ts.length; j++) {
+                                var tr = ts[j];
+                                if (tr.mode === 'showing' && tr.activeCues && tr.activeCues.length > 0) {
+                                  var parcalar = [];
+                                  for (var k = 0; k < tr.activeCues.length; k++) {
+                                    if (tr.activeCues[k].text) parcalar.push(tr.activeCues[k].text);
+                                  }
+                                  var birlesik = parcalar.join(' ').replace(/<[^>]+>/g, '');
+                                  if (birlesik) { gonder(birlesik); return true; }
+                                }
+                              }
+                            }
+                            var kutular = d.querySelectorAll('.jw-text-track-cue, .vjs-text-track-display, .plyr__caption, [class*="subtitle" i], [class*="caption" i]');
+                            for (var m = 0; m < kutular.length; m++) {
+                              var txt = (kutular[m].innerText || '').trim();
+                              if (txt.length >= 2 && txt.length <= 260) {
+                                gonder(txt);
+                                return true;
+                              }
+                            }
+                          } catch (e) {}
+                          return false;
+                        }
+                        setInterval(function() {
+                          if (!window.__sahinSubActive) return;
+                          var bulundu = docKontrol(document);
+                          if (!bulundu) {
+                            var ifr = document.querySelectorAll('iframe');
+                            for (var i = 0; i < ifr.length; i++) {
+                              try {
+                                if (ifr[i].contentDocument && docKontrol(ifr[i].contentDocument)) {
+                                  bulundu = true;
+                                  break;
+                                }
+                              } catch (e) {}
+                            }
+                          }
+                          if (!bulundu && window.__sahinSubLast !== '') {
+                            gonder('');
+                          }
+                        }, 300);
+                      })();
+                  """.trimIndent()
+                  webView?.evaluateJavascript(js, null)
+              }
+
+              inner class SahinBridge {
+                  @JavascriptInterface
+                  fun altyaziMetniGeldi(metin: String?) {
+                      if (!otoAltyaziAcik || srtListesi.isNotEmpty()) return
+                      val temiz = metin.orEmpty().trim()
+                      if (temiz == sonGelenHam) return
+                      sonGelenHam = temiz
+                      if (temiz.isEmpty()) {
+                          anaThread.post {
+                              if (!isFinishing && !isDestroyed && srtListesi.isEmpty()) {
+                                  altyaziYazi.visibility = View.GONE
+                              }
+                          }
+                          return
+                      }
+                      ceviriHavuzu.execute {
+                          if (sonGelenHam != temiz) return@execute
+                          val tr = CeviriYardimcisi.cevir(this@OynaticiWebActivity, temiz)
+                          anaThread.post {
+                              if (!isFinishing && !isDestroyed && otoAltyaziAcik && sonGelenHam == temiz) {
+                                  altyaziYazi.text = tr
+                                  altyaziYazi.visibility = View.VISIBLE
+                              }
+                          }
+                      }
+                  }
+              }
+
+              private fun panoyaKopyala(metin: String) {
+                  val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                  cm.setPrimaryClip(ClipData.newPlainText("film_adi", metin))
+              }
+
+              @Suppress("DEPRECATION")
+              private fun sistemCubuklariniGizle(gizle: Boolean) {
+                  window.decorView.systemUiVisibility = if (gizle) {
+                      View.SYSTEM_UI_FLAG_FULLSCREEN or
+                          View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+                          View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                  } else {
+                      View.SYSTEM_UI_FLAG_VISIBLE
+                  }
+              }
+
+              private fun tamEkranKapat() {
+                  val view = tamEkranView ?: return
+                  tamEkranKapsayici.removeView(view)
+                  tamEkranKapsayici.visibility = View.GONE
+                  tamEkranView = null
+                  tamEkranCallback?.onCustomViewHidden()
+                  tamEkranCallback = null
+                  sistemCubuklariniGizle(false)
+                  webView?.visibility = View.VISIBLE
+                  ustAracCubugu.visibility = View.VISIBLE
+                  gizliMenuBtn.visibility = View.GONE
+              }
+
+              override fun onPause() {
+                  super.onPause()
+                  webView?.onPause()
+              }
+
+              override fun onResume() {
+                  super.onResume()
+                  webView?.onResume()
+              }
+
+              override fun onDestroy() {
+                  ceviriHavuzu.shutdownNow()
+                  anaThread.removeCallbacksAndMessages(null)
+                  tamEkranKapat()
+                  webView?.let { wv ->
+                      wv.removeJavascriptInterface("SahinBridge")
+                      wv.stopLoading()
+                      (wv.parent as? FrameLayout)?.removeView(wv)
+                      wv.destroy()
+                  }
+                  webView = null
+                  super.onDestroy()
+              }
+          }
+          EOF
+
+          cat << 'EOF' > tvapp/app/src/main/java/com/yusuf/tvfilm/AyarlarActivity.kt
+          package com.yusuf.tvfilm
+
+          import android.content.Intent
+          import android.graphics.Color
+          import android.graphics.Typeface
+          import android.os.Bundle
+          import android.os.Handler
+          import android.os.Looper
+          import android.text.InputType
+          import android.view.Gravity
+          import android.view.View
+          import android.view.ViewGroup
+          import android.webkit.CookieManager
+          import android.webkit.WebStorage
+          import android.webkit.WebView
+          import android.widget.Button
+          import android.widget.EditText
+          import android.widget.LinearLayout
+          import android.widget.RadioButton
+          import android.widget.RadioGroup
+          import android.widget.ScrollView
+          import android.widget.TextView
+          import android.widget.Toast
+          import androidx.appcompat.app.AlertDialog
+          import androidx.appcompat.app.AppCompatActivity
+          import java.util.concurrent.Executors
+
+          class AyarlarActivity : AppCompatActivity() {
+
+              private lateinit var siteSayisiYazi: TextView
+              private lateinit var tmdbDurumYazi: TextView
+              private lateinit var ceviriDurumYazi: TextView
+              private lateinit var otoDoldurYazi: TextView
+              private val havuz = Executors.newSingleThreadExecutor()
+              private val anaThread = Handler(Looper.getMainLooper())
+
+              override fun onCreate(savedInstanceState: Bundle?) {
+                  super.onCreate(savedInstanceState)
+
+                  val kaydirma = ScrollView(this).apply {
+                      isFillViewport = true
+                      setBackgroundColor(Color.parseColor("#101216"))
+                  }
+
+                  val anaKutu = LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                      setPadding(TvUi.dp(this@AyarlarActivity, 22), TvUi.dp(this@AyarlarActivity, 18), TvUi.dp(this@AyarlarActivity, 22), TvUi.dp(this@AyarlarActivity, 26))
+                  }
+
+                  val ustBar = LinearLayout(this).apply {
+                      orientation = LinearLayout.HORIZONTAL
+                      gravity = Gravity.CENTER_VERTICAL
+                      layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                          bottomMargin = TvUi.dp(this@AyarlarActivity, 18)
+                      }
+                  }
+
+                  ustBar.addView(Button(this).apply {
+                      text = "← Geri"
+                      textSize = 14f
+                      isAllCaps = false
+                      isFocusable = true
+                      setTextColor(Color.WHITE)
+                      setPadding(TvUi.dp(this@AyarlarActivity, 16), TvUi.dp(this@AyarlarActivity, 8), TvUi.dp(this@AyarlarActivity, 16), TvUi.dp(this@AyarlarActivity, 8))
+                      background = TvUi.butonArkaPlan(this@AyarlarActivity, "#2D333B", "#455A64", "#FFFFFF")
+                      layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                          rightMargin = TvUi.dp(this@AyarlarActivity, 14)
+                      }
+                      setOnClickListener { finish() }
+                  })
+
+                  ustBar.addView(TextView(this).apply {
+                      text = "Ayarlar"
+                      textSize = 24f
+                      typeface = Typeface.DEFAULT_BOLD
+                      setTextColor(Color.WHITE)
+                  })
+
+                  val sitelerKart = ayarKartiOlustur("Filmlerin Alınacağı Siteler", "Yükleniyor...") {
+                      startActivity(Intent(this, SiteAyarlariActivity::class.java))
+                  }
+                  siteSayisiYazi = sitelerKart.getChildAt(1) as TextView
+
+                  val tmdbKart = ayarKartiOlustur("TMDB API Anahtarı", "Yükleniyor...") {
+                      tmdbPenceresiAc()
+                  }
+                  tmdbDurumYazi = tmdbKart.getChildAt(1) as TextView
+
+                  val ceviriKart = ayarKartiOlustur("AI Altyazı ve Çeviri Ayarı", "Yükleniyor...") {
+                      ceviriPenceresiAc()
+                  }
+                  ceviriDurumYazi = ceviriKart.getChildAt(1) as TextView
+
+                  val otoDoldurKart = ayarKartiOlustur("Otomatik Arama Kutusu Doldurma", "Yükleniyor...") {
+                      val yeni = !AyarDeposu.otoDoldurGetir(this)
+                      AyarDeposu.otoDoldurKaydet(this, yeni)
+                      ozetleriGuncelle()
+                  }
+                  otoDoldurYazi = otoDoldurKart.getChildAt(1) as TextView
+
+                  val gecmisTemizleKart = ayarKartiOlustur(
+                      "Kaldığın Yer Geçmişini Temizle",
+                      "Son açılan film ve dizi kayıtlarını sıfırlar (favoriler ve siteler kalır)"
+                  ) {
+                      AlertDialog.Builder(this)
+                          .setTitle("Geçmiş Temizlensin mi?")
+                          .setMessage("Kaldığın yer listesi silinecek.")
+                          .setPositiveButton("Temizle") { _, _ ->
+                              GecmisDeposu.sonIzlenenleriTemizle(this)
+                              Toast.makeText(this, "Geçmiş temizlendi.", Toast.LENGTH_SHORT).show()
+                          }
+                          .setNegativeButton("İptal", null)
+                          .show()
+                  }
+
+                  val temizleKart = ayarKartiOlustur(
+                      "Önbellek ve Çerezleri Temizle",
+                      "Tarayıcı önbelleğini ve afiş belleğini temizler (siteler ve anahtarlar silinmez)"
+                  ) {
+                      temizlemeOnayi()
+                  }
+
+                  val surumYazi = TextView(this).apply {
+                      text = "SAHİN İZLE • Sürüm 2.1"
+                      textSize = 13f
+                      setTextColor(Color.parseColor("#64748B"))
+                      setPadding(TvUi.dp(this@AyarlarActivity, 4), TvUi.dp(this@AyarlarActivity, 14), 0, 0)
+                  }
+
+                  anaKutu.addView(ustBar)
+                  anaKutu.addView(sitelerKart)
+                  anaKutu.addView(tmdbKart)
+                  anaKutu.addView(ceviriKart)
+                  anaKutu.addView(otoDoldurKart)
+                  anaKutu.addView(gecmisTemizleKart)
+                  anaKutu.addView(temizleKart)
+                  anaKutu.addView(surumYazi)
+                  kaydirma.addView(anaKutu)
+                  setContentView(kaydirma)
+
+                  sitelerKart.requestFocus()
+              }
+
+              override fun onResume() {
+                  super.onResume()
+                  ozetleriGuncelle()
+              }
+
+              private fun ozetleriGuncelle() {
+                  val adet = SiteDeposu.listeyiGetir(this).size
+                  siteSayisiYazi.text = "$adet site kayıtlı — site adresi ve isteğe bağlı {query} arama linki düzenle"
+
+                  val tmdbVar = AyarDeposu.tmdbAnahtariGetir(this).isNotEmpty()
+                  tmdbDurumYazi.text = if (tmdbVar) {
+                      "Kayıtlı ✓  —  değiştirmek veya test etmek için tıkla"
+                  } else {
+                      "Henüz girilmedi  —  tüm platform katalogları için ücretsiz themoviedb.org anahtarı gir"
+                  }
+
+                  val mod = AyarDeposu.ceviriModuGetir(this)
+                  ceviriDurumYazi.text = if (mod == "gemini" && AyarDeposu.geminiAnahtariGetir(this).isNotEmpty()) {
+                      "Gemini AI modu aktif (model: ${AyarDeposu.geminiModelGetir(this).ifBlank { "girilmedi" }})"
+                  } else {
+                      "Hafif / Ücretsiz (MyMemory)  —  TV'yi yormaz, ek anahtar gerekmez"
+                  }
+
+                  otoDoldurYazi.text = if (AyarDeposu.otoDoldurGetir(this)) {
+                      "Açık  —  arama linki olmayan sitelerde film adını kutuya doldurmayı dener"
+                  } else {
+                      "Kapalı  —  yalnızca film adını panoya kopyalar"
+                  }
+              }
+
+              private fun tmdbPenceresiAc() {
+                  val kutu = LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                      setPadding(TvUi.dp(this@AyarlarActivity, 20), TvUi.dp(this@AyarlarActivity, 12), TvUi.dp(this@AyarlarActivity, 20), TvUi.dp(this@AyarlarActivity, 8))
+                  }
+                  kutu.addView(TextView(this).apply {
+                      text = "themoviedb.org > Ayarlar > API bölümünden aldığın ücretsiz API Key (kısa) veya Read Access Token (uzun) kodunu yapıştır."
+                      textSize = 13f
+                      setTextColor(Color.parseColor("#CBD5E1"))
+                      setPadding(0, 0, 0, TvUi.dp(this@AyarlarActivity, 10))
+                  })
+                  val girdi = EditText(this).apply {
+                      hint = "TMDB API Key veya Token"
+                      setTextColor(Color.WHITE)
+                      setHintTextColor(Color.parseColor("#94A3B8"))
+                      setText(AyarDeposu.tmdbAnahtariGetir(this@AyarlarActivity))
+                  }
+                  kutu.addView(girdi)
+
+                  val dialog = AlertDialog.Builder(this)
+                      .setTitle("TMDB API Anahtarı")
+                      .setView(kutu)
+                      .setPositiveButton("Kaydet ve Test Et", null)
+                      .setNeutralButton("Temizle") { _, _ ->
+                          AyarDeposu.tmdbAnahtariKaydet(this, "")
+                          AyarDeposu.platformCacheTemizle(this)
+                          ozetleriGuncelle()
+                          Toast.makeText(this, "TMDB anahtarı silindi.", Toast.LENGTH_SHORT).show()
+                      }
+                      .setNegativeButton("İptal", null)
+                      .show()
+
+                  dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                      val anahtar = girdi.text.toString().trim()
+                      if (anahtar.isEmpty()) {
+                          Toast.makeText(this, "Anahtar boş olamaz.", Toast.LENGTH_SHORT).show()
+                          return@setOnClickListener
+                      }
+                      Toast.makeText(this, "Test ediliyor...", Toast.LENGTH_SHORT).show()
+                      havuz.execute {
+                          val (basarili, mesaj) = TmdbClient.baglantiTestEt(anahtar)
+                          anaThread.post {
+                              if (isFinishing || isDestroyed) return@post
+                              Toast.makeText(this, mesaj, Toast.LENGTH_LONG).show()
+                              if (basarili) {
+                                  AyarDeposu.tmdbAnahtariKaydet(this, anahtar)
+                                  AyarDeposu.platformCacheTemizle(this)
+                                  ozetleriGuncelle()
+                                  dialog.dismiss()
+                              }
+                          }
+                      }
+                  }
+              }
+
+              private fun ceviriPenceresiAc() {
+                  val kutu = LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                      setPadding(TvUi.dp(this@AyarlarActivity, 20), TvUi.dp(this@AyarlarActivity, 10), TvUi.dp(this@AyarlarActivity, 20), TvUi.dp(this@AyarlarActivity, 8))
+                  }
+                  val rg = RadioGroup(this)
+                  val rbHafif = RadioButton(this).apply {
+                      id = View.generateViewId()
+                      text = "Hafif ve Ücretsiz (MyMemory - Anahtar gerekmez)"
+                      setTextColor(Color.WHITE)
+                  }
+                  val rbGemini = RadioButton(this).apply {
+                      id = View.generateViewId()
+                      text = "Gemini AI (Kendi API anahtarın ve model adıyla)"
+                      setTextColor(Color.WHITE)
+                  }
+                  rg.addView(rbHafif)
+                  rg.addView(rbGemini)
+                  if (AyarDeposu.ceviriModuGetir(this) == "gemini") rg.check(rbGemini.id) else rg.check(rbHafif.id)
+
+                  val keyKutusu = EditText(this).apply {
+                      hint = "Gemini API Anahtarı (isteğe bağlı)"
+                      setTextColor(Color.WHITE)
+                      setHintTextColor(Color.parseColor("#94A3B8"))
+                      inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+                      setText(AyarDeposu.geminiAnahtariGetir(this@AyarlarActivity))
+                      isSingleLine = true
+                  }
+                  val modelKutusu = EditText(this).apply {
+                      hint = "Model adı (AI Studio'daki güncel model kodu)"
+                      setTextColor(Color.WHITE)
+                      setHintTextColor(Color.parseColor("#94A3B8"))
+                      setText(AyarDeposu.geminiModelGetir(this@AyarlarActivity))
+                      isSingleLine = true
+                  }
+
+                  kutu.addView(rg)
+                  kutu.addView(TextView(this).apply {
+                      text = "Gemini AI seçersen aşağıdaki iki alanı doldur; boş bırakırsan otomatik olarak Hafif/Ücretsiz çeviri çalışır."
+                      textSize = 12f
+                      setTextColor(Color.parseColor("#94A3B8"))
+                      setPadding(0, TvUi.dp(this@AyarlarActivity, 8), 0, TvUi.dp(this@AyarlarActivity, 4))
+                  })
+                  kutu.addView(keyKutusu)
+                  kutu.addView(modelKutusu)
+
+                  AlertDialog.Builder(this)
+                      .setTitle("AI Altyazı ve Çeviri")
+                      .setView(kutu)
+                      .setPositiveButton("Kaydet") { _, _ ->
+                          val mod = if (rg.checkedRadioButtonId == rbGemini.id) "gemini" else "hafif"
+                          AyarDeposu.ceviriModuKaydet(this, mod)
+                          AyarDeposu.geminiAnahtariKaydet(this, keyKutusu.text.toString())
+                          AyarDeposu.geminiModelKaydet(this, modelKutusu.text.toString())
+                          CeviriYardimcisi.onbellekTemizle()
+                          ozetleriGuncelle()
+                          Toast.makeText(this, "Çeviri ayarları kaydedildi.", Toast.LENGTH_SHORT).show()
+                      }
+                      .setNegativeButton("İptal", null)
+                      .show()
+              }
+
+              private fun ayarKartiOlustur(baslikMetni: String, altMetin: String, tikla: () -> Unit): LinearLayout {
+                  return LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                      isClickable = true
+                      isFocusable = true
+                      descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
+                      setPadding(TvUi.dp(this@AyarlarActivity, 18), TvUi.dp(this@AyarlarActivity, 16), TvUi.dp(this@AyarlarActivity, 18), TvUi.dp(this@AyarlarActivity, 16))
+                      background = TvUi.butonArkaPlan(this@AyarlarActivity, "#1A1E26", "#263242", "#29B6F6", 12)
+                      layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                          bottomMargin = TvUi.dp(this@AyarlarActivity, 12)
+                      }
+                      addView(TextView(this@AyarlarActivity).apply {
+                          text = baslikMetni
+                          textSize = 18f
+                          typeface = Typeface.DEFAULT_BOLD
+                          setTextColor(Color.WHITE)
+                          setPadding(0, 0, 0, TvUi.dp(this@AyarlarActivity, 4))
+                      })
+                      addView(TextView(this@AyarlarActivity).apply {
+                          text = altMetin
+                          textSize = 13f
+                          setTextColor(Color.parseColor("#94A3B8"))
+                      })
+                      setOnClickListener { tikla() }
+                  }
+              }
+
+              private fun temizlemeOnayi() {
+                  AlertDialog.Builder(this)
+                      .setTitle("Veriler Temizlensin mi?")
+                      .setMessage("Tarayıcı önbelleği, çerezler ve afiş belleği silinecek. Sitelerin, favorilerin ve anahtarların silinmez.")
+                      .setPositiveButton("Temizle") { _, _ ->
+                          try {
+                              val cm = CookieManager.getInstance()
+                              cm.removeAllCookies(null)
+                              cm.flush()
+                              WebStorage.getInstance().deleteAllData()
+                              var geciciWeb: WebView? = null
+                              try {
+                                  geciciWeb = WebView(this)
+                                  geciciWeb.clearCache(true)
+                                  geciciWeb.clearHistory()
+                              } finally {
+                                  geciciWeb?.destroy()
+                              }
+                              ResimYukleyici.temizle()
+                              CeviriYardimcisi.onbellekTemizle()
+                              cacheDir?.deleteRecursively()
+                              Toast.makeText(this, "Önbellek ve çerezler temizlendi.", Toast.LENGTH_SHORT).show()
+                          } catch (_: Exception) {
+                              Toast.makeText(this, "Temizlik sırasında hata oluştu.", Toast.LENGTH_SHORT).show()
+                          }
+                      }
+                      .setNegativeButton("İptal", null)
+                      .show()
+              }
+
+              override fun onDestroy() {
+                  havuz.shutdownNow()
+                  anaThread.removeCallbacksAndMessages(null)
+                  super.onDestroy()
+              }
+          }
+          EOF
+
+          cat << 'EOF' > tvapp/app/src/main/java/com/yusuf/tvfilm/SiteAyarlariActivity.kt
+          package com.yusuf.tvfilm
+
+          import android.content.Intent
+          import android.graphics.Color
+          import android.graphics.Typeface
+          import android.os.Bundle
+          import android.text.InputType
+          import android.text.TextUtils
+          import android.view.Gravity
+          import android.view.ViewGroup
+          import android.widget.Button
+          import android.widget.EditText
+          import android.widget.LinearLayout
+          import android.widget.ScrollView
+          import android.widget.TextView
+          import android.widget.Toast
+          import androidx.appcompat.app.AlertDialog
+          import androidx.appcompat.app.AppCompatActivity
+
+          class SiteAyarlariActivity : AppCompatActivity() {
+
+              private lateinit var listeKapsayici: LinearLayout
+              private lateinit var ekleButonu: Button
+
+              override fun onCreate(savedInstanceState: Bundle?) {
+                  super.onCreate(savedInstanceState)
+
+                  val kaydirma = ScrollView(this).apply {
+                      isFillViewport = true
+                      setBackgroundColor(Color.parseColor("#101216"))
+                  }
+
+                  val anaKutu = LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                      setPadding(TvUi.dp(this@SiteAyarlariActivity, 22), TvUi.dp(this@SiteAyarlariActivity, 18), TvUi.dp(this@SiteAyarlariActivity, 22), TvUi.dp(this@SiteAyarlariActivity, 24))
+                  }
+
+                  val ustBar = LinearLayout(this).apply {
+                      orientation = LinearLayout.HORIZONTAL
+                      gravity = Gravity.CENTER_VERTICAL
+                      layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                          bottomMargin = TvUi.dp(this@SiteAyarlariActivity, 8)
+                      }
+                  }
+
+                  ustBar.addView(Button(this).apply {
+                      text = "← Geri"
+                      textSize = 14f
+                      isAllCaps = false
+                      isFocusable = true
+                      setTextColor(Color.WHITE)
+                      setPadding(TvUi.dp(this@SiteAyarlariActivity, 16), TvUi.dp(this@SiteAyarlariActivity, 8), TvUi.dp(this@SiteAyarlariActivity, 16), TvUi.dp(this@SiteAyarlariActivity, 8))
+                      background = TvUi.butonArkaPlan(this@SiteAyarlariActivity, "#2D333B", "#455A64", "#FFFFFF")
+                      layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                          rightMargin = TvUi.dp(this@SiteAyarlariActivity, 14)
+                      }
+                      setOnClickListener { finish() }
+                  })
+
+                  ustBar.addView(TextView(this).apply {
+                      text = "Filmlerin Alınacağı Siteler"
+                      textSize = 22f
+                      typeface = Typeface.DEFAULT_BOLD
+                      setTextColor(Color.WHITE)
+                  })
+
+                  val altYazi = TextView(this).apply {
+                      text = "Site ekle, düzenle veya sil. Arama linki ({query}) isteğe bağlıdır; boş bırakırsan uygulama ana sayfayı açıp arama kutusunu doldurmayı dener."
+                      textSize = 13f
+                      setTextColor(Color.parseColor("#94A3B8"))
+                      setPadding(0, 0, 0, TvUi.dp(this@SiteAyarlariActivity, 16))
+                  }
+
+                  ekleButonu = Button(this).apply {
+                      text = "+ Yeni Site Ekle"
+                      textSize = 15f
+                      isAllCaps = false
+                      isFocusable = true
+                      setTextColor(Color.WHITE)
+                      setPadding(TvUi.dp(this@SiteAyarlariActivity, 20), TvUi.dp(this@SiteAyarlariActivity, 11), TvUi.dp(this@SiteAyarlariActivity, 20), TvUi.dp(this@SiteAyarlariActivity, 11))
+                      background = TvUi.butonArkaPlan(this@SiteAyarlariActivity, "#1E88E5", "#29B6F6", "#FFFFFF")
+                      layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                          bottomMargin = TvUi.dp(this@SiteAyarlariActivity, 18)
+                      }
+                      setOnClickListener { sitePenceresiAc(null) }
+                  }
+
+                  listeKapsayici = LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                  }
+
+                  anaKutu.addView(ustBar)
+                  anaKutu.addView(altYazi)
+                  anaKutu.addView(ekleButonu)
+                  anaKutu.addView(listeKapsayici)
+                  kaydirma.addView(anaKutu)
+                  setContentView(kaydirma)
+
+                  listeyiYenile()
+              }
+
+              private fun listeyiYenile() {
+                  listeKapsayici.removeAllViews()
+                  val siteler = SiteDeposu.listeyiGetir(this)
+
+                  if (siteler.isEmpty()) {
+                      listeKapsayici.addView(TextView(this).apply {
+                          text = "Henüz site eklenmedi. Yukarıdaki \"+ Yeni Site Ekle\" butonuna basıp siteni ekleyebilirsin."
+                          textSize = 15f
+                          setTextColor(Color.parseColor("#94A3B8"))
+                          setPadding(0, TvUi.dp(this@SiteAyarlariActivity, 10), 0, 0)
+                      })
+                      ekleButonu.requestFocus()
+                      return
+                  }
+
+                  for (site in siteler) {
+                      val satir = LinearLayout(this).apply {
+                          orientation = LinearLayout.HORIZONTAL
+                          gravity = Gravity.CENTER_VERTICAL
+                          setPadding(TvUi.dp(this@SiteAyarlariActivity, 14), TvUi.dp(this@SiteAyarlariActivity, 12), TvUi.dp(this@SiteAyarlariActivity, 14), TvUi.dp(this@SiteAyarlariActivity, 12))
+                          background = TvUi.kartArkaPlan(this@SiteAyarlariActivity, "#1A1E26", "#2E3440", 10)
+                          layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                              bottomMargin = TvUi.dp(this@SiteAyarlariActivity, 10)
+                          }
+                      }
+
+                      val bilgiKutu = LinearLayout(this).apply {
+                          orientation = LinearLayout.VERTICAL
+                          layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                              rightMargin = TvUi.dp(this@SiteAyarlariActivity, 10)
+                          }
+                      }
+
+                      bilgiKutu.addView(TextView(this).apply {
+                          text = site.ad
+                          textSize = 17f
+                          typeface = Typeface.DEFAULT_BOLD
+                          setTextColor(Color.WHITE)
+                          isSingleLine = true
+                          ellipsize = TextUtils.TruncateAt.END
+                      })
+
+                      bilgiKutu.addView(TextView(this).apply {
+                          text = site.url
+                          textSize = 12f
+                          setTextColor(Color.parseColor("#94A3B8"))
+                          isSingleLine = true
+                          ellipsize = TextUtils.TruncateAt.END
+                      })
+
+                      if (site.aramaSablonu.contains("{query}")) {
+                          bilgiKutu.addView(TextView(this).apply {
+                              text = "Direkt arama şablonu kayıtlı ✓"
+                              textSize = 11f
+                              setTextColor(Color.parseColor("#4ADE80"))
+                          })
+                      }
+
+                      val acBtn = satirButonu("Aç", "#15803D", "#22C55E") {
+                          val intent = Intent(this, OynaticiWebActivity::class.java)
+                          intent.putExtra("VIDEO_URL", site.url)
+                          intent.putExtra("SITE_AD", site.ad)
+                          intent.putExtra("SITE_ID", site.id)
+                          startActivity(intent)
+                      }
+                      val duzenleBtn = satirButonu("Düzenle", "#334155", "#475569") {
+                          sitePenceresiAc(site)
+                      }
+                      val silBtn = satirButonu("Sil", "#991B1B", "#DC2626", sagBosluk = false) {
+                          silmeOnayi(site)
+                      }
+
+                      satir.addView(bilgiKutu)
+                      satir.addView(acBtn)
+                      satir.addView(duzenleBtn)
+                      satir.addView(silBtn)
+                      listeKapsayici.addView(satir)
+                  }
+              }
+
+              private fun sitePenceresiAc(mevcut: SiteKaydi?) {
+                  val kutu = LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                      setPadding(TvUi.dp(this@SiteAyarlariActivity, 20), TvUi.dp(this@SiteAyarlariActivity, 12), TvUi.dp(this@SiteAyarlariActivity, 20), TvUi.dp(this@SiteAyarlariActivity, 8))
+                  }
+
+                  val adKutusu = EditText(this).apply {
+                      hint = "Site adı"
+                      setTextColor(Color.WHITE)
+                      setHintTextColor(Color.parseColor("#94A3B8"))
+                      setText(mevcut?.ad.orEmpty())
+                      isSingleLine = true
+                  }
+
+                  val urlKutusu = EditText(this).apply {
+                      hint = "ornek-site.com"
+                      inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+                      setTextColor(Color.WHITE)
+                      setHintTextColor(Color.parseColor("#94A3B8"))
+                      setText(mevcut?.url.orEmpty())
+                      isSingleLine = true
+                  }
+
+                  val aramaKutusu = EditText(this).apply {
+                      hint = "https://ornek-site.com/?s={query}"
+                      inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+                      setTextColor(Color.WHITE)
+                      setHintTextColor(Color.parseColor("#94A3B8"))
+                      setText(mevcut?.aramaSablonu.orEmpty())
+                      isSingleLine = true
+                  }
+
+                  kutu.addView(TextView(this).apply {
+                      text = "Site Adı"
+                      textSize = 13f
+                      setTextColor(Color.parseColor("#CBD5E1"))
+                  })
+                  kutu.addView(adKutusu)
+
+                  kutu.addView(TextView(this).apply {
+                      text = "Site Adresi (Ana Sayfa)"
+                      textSize = 13f
+                      setTextColor(Color.parseColor("#CBD5E1"))
+                      setPadding(0, TvUi.dp(this@SiteAyarlariActivity, 10), 0, 0)
+                  })
+                  kutu.addView(urlKutusu)
+
+                  kutu.addView(TextView(this).apply {
+                      text = "Arama Linki (İsteğe bağlı — {query} ile)"
+                      textSize = 13f
+                      setTextColor(Color.parseColor("#CBD5E1"))
+                      setPadding(0, TvUi.dp(this@SiteAyarlariActivity, 10), 0, 0)
+                  })
+                  kutu.addView(aramaKutusu)
+
+                  val dialog = AlertDialog.Builder(this)
+                      .setTitle(if (mevcut == null) "Yeni Site Ekle" else "Siteyi Düzenle")
+                      .setView(kutu)
+                      .setPositiveButton("Kaydet", null)
+                      .setNegativeButton("İptal", null)
+                      .show()
+
+                  dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                      val ad = adKutusu.text.toString().trim()
+                      val duzUrl = SiteDeposu.urlDuzelt(urlKutusu.text.toString())
+                      val duzSablon = SiteDeposu.aramaSablonuDuzelt(aramaKutusu.text.toString())
+
+                      if (ad.isEmpty()) {
+                          Toast.makeText(this, "Site adını boş bırakma.", Toast.LENGTH_SHORT).show()
+                          return@setOnClickListener
+                      }
+                      if (duzUrl == null) {
+                          Toast.makeText(this, "Geçerli bir site adresi yaz (ör: site.com).", Toast.LENGTH_SHORT).show()
+                          return@setOnClickListener
+                      }
+                      if (duzSablon == null) {
+                          Toast.makeText(this, "Arama linki geçersiz (boş bırakabilirsin).", Toast.LENGTH_SHORT).show()
+                          return@setOnClickListener
+                      }
+
+                      val liste = SiteDeposu.listeyiGetir(this)
+                      if (mevcut == null) {
+                          liste.add(SiteKaydi(System.currentTimeMillis().toString(), ad, duzUrl, duzSablon))
+                      } else {
+                          val sira = liste.indexOfFirst { it.id == mevcut.id }
+                          if (sira >= 0) {
+                              liste[sira] = mevcut.copy(ad = ad, url = duzUrl, aramaSablonu = duzSablon)
+                          }
+                      }
+                      SiteDeposu.listeyiKaydet(this, liste)
+                      listeyiYenile()
+                      dialog.dismiss()
+                  }
+              }
+
+              private fun silmeOnayi(site: SiteKaydi) {
+                  AlertDialog.Builder(this)
+                      .setTitle("Site Silinsin mi?")
+                      .setMessage("${site.ad} listeden kaldırılacak.")
+                      .setPositiveButton("Sil") { _, _ ->
+                          val liste = SiteDeposu.listeyiGetir(this)
+                          liste.removeAll { it.id == site.id }
+                          SiteDeposu.listeyiKaydet(this, liste)
+                          listeyiYenile()
+                      }
+                      .setNegativeButton("Vazgeç", null)
+                      .show()
+              }
+
+              private fun satirButonu(
+                  yazi: String,
+                  normalHex: String,
+                  odakHex: String,
+                  sagBosluk: Boolean = true,
+                  tikla: () -> Unit
+              ): Button = Button(this).apply {
+                  text = yazi
+                  textSize = 13f
+                  isAllCaps = false
+                  isFocusable = true
+                  minimumWidth = 0
+                  minWidth = 0
+                  setTextColor(Color.WHITE)
+                  setPadding(TvUi.dp(this@SiteAyarlariActivity, 12), TvUi.dp(this@SiteAyarlariActivity, 6), TvUi.dp(this@SiteAyarlariActivity, 12), TvUi.dp(this@SiteAyarlariActivity, 6))
+                  background = TvUi.butonArkaPlan(this@SiteAyarlariActivity, normalHex, odakHex, "#FFFFFF")
+                  layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                      if (sagBosluk) rightMargin = TvUi.dp(this@SiteAyarlariActivity, 6)
+                  }
+                  setOnClickListener { tikla() }
+              }
+          }
+          EOF
+
+      - name: APK derle
+        working-directory: tvapp
+        shell: bash
+        run: gradle --no-daemon --stacktrace assembleDebug
+
+      - name: APK dosyasini yukle
+        uses: actions/upload-artifact@v4
+        with:
+          name: SAHIN-IZLE-APK
+          path: tvapp/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
